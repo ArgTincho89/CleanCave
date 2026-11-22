@@ -109,6 +109,7 @@
       <button class="nav-btn" data-page="shopping-list">Lista compra</button>
       <button class="nav-btn" data-page="calendar">Calendario</button>
       <button class="nav-btn" data-page="versus">Versus</button>
+      <button class="nav-btn" data-page="names">Nombres</button>
       <button class="nav-btn" data-page="history">Histórico</button>
       <button class="nav-btn" data-page="stats">Estadísticas</button>
       <button class="nav-btn" data-page="profile">Perfil</button>
@@ -325,6 +326,25 @@
         <section class="versus-side" id="versus-side-me" aria-label="Pruebas sobre mí"></section>
         <section class="versus-side" id="versus-side-other" aria-label="Pruebas sobre mi pareja"></section>
       </div>
+    </main>
+
+    <!-- -------- NOMBRES -------- -->
+    <main id="page-names" class="page">
+      <div class="dashboard-header">
+        <div>
+          <h2>Nombres</h2>
+          <p class="muted">Cada integrante puede sugerir nombres y puntear todos, incluso el propio. Los puntajes del 1 al 5 suman para el ranking; con "Vetar" (-1) el nombre baja al final y se marca como vetado, pero sigue visible. Cualquiera puede eliminar una sugerencia.</p>
+        </div>
+        <button id="btn-names-add" class="btn primary">Agregar nombre</button>
+      </div>
+
+      <form id="form-new-name" class="new-task-form card" hidden>
+        <input type="text" id="new-name-text" placeholder="Escribí un nombre" maxlength="60" required>
+        <button type="submit" class="btn primary">Guardar</button>
+      </form>
+      <p class="error" id="names-error"></p>
+
+      <div id="names-list" class="names-list"></div>
     </main>
   </div>
 

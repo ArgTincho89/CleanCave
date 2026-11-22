@@ -11,6 +11,7 @@ const { generateWeek, todayStr, lastCompletion, setManualCompletion } = require(
 const { monthRange, monthOverlap } = require('./db/calendar');
 const { FREQUENCIES, normalizeFrequencyLabel, daysForLabel } = require('./db/frequencies');
 const { computeStats } = require('./db/stats');
+const { normalizeScore, sortNames } = require('./db/names');
 const { sendPasswordResetEmail } = require('./db/mailer');
 const { sendPush, isConfigured: pushConfigured } = require('./db/push');
 
@@ -1308,6 +1309,74 @@ app.delete('/api/versus/:id', requireAuth, (req, res) => {
   });
   if (result.error === 'not_found') return res.status(404).json({ error: 'Prueba no encontrada.' });
   if (result.error === 'forbidden') return res.status(403).json({ error: 'Solo quien creó la prueba puede eliminarla.' });
+  res.json({ ok: true });
+});
+
+// ---------- nombres ----------
+//
+// Lista compartida del hogar: cualquier integrante puede sugerir, puntear y
+// borrar. Los positivos suman para el ranking; un -1 de cualquier integrante
+// deja el nombre al final y lo marca como vetado (sigue visible).
+
+app.get('/api/baby-names', requireAuth, (req, res) => {
+  const data = load();
+  const names = sortNames((data.babyNames || [])
+    .filter(n => n.householdId === req.session.householdId));
+  res.json({ names });
+});
+
+app.post('/api/baby-names', requireAuth, (req, res) => {
+  const { name } = req.body || {};
+  if (!name || !name.trim()) return res.status(400).json({ error: 'Escribí un nombre.' });
+  if (name.trim().length > 60) {
+    return res.status(400).json({ error: 'El nombre no puede tener más de 60 caracteres.' });
+  }
+  const item = transaction(data => {
+    const user = data.users.find(u => u.id === req.session.userId);
+    const i = {
+      id: randomUUID(),
+      householdId: req.session.householdId,
+      name: name.trim(),
+      createdByUserId: req.session.userId,
+      createdByUserName: user ? user.name : '',
+      createdAt: new Date().toISOString(),
+      scores: {}
+    };
+    data.babyNames = data.babyNames || [];
+    data.babyNames.push(i);
+    return i;
+  });
+  res.status(201).json({ item });
+});
+
+app.put('/api/baby-names/:id/score', requireAuth, (req, res) => {
+  const score = normalizeScore(req.body ? req.body.score : undefined);
+  if (score === null) {
+    return res.status(400).json({ error: 'Puntaje inválido. Usá -1, 1, 2, 3, 4 o 5.' });
+  }
+  const result = transaction(data => {
+    const item = (data.babyNames || [])
+      .find(n => n.id === req.params.id && n.householdId === req.session.householdId);
+    if (!item) return { error: 'not_found' };
+    item.scores = item.scores || {};
+    item.scores[req.session.userId] = score;
+    return { item };
+  });
+  if (result.error === 'not_found') return res.status(404).json({ error: 'Nombre no encontrado.' });
+  res.json({ item: result.item });
+});
+
+app.delete('/api/baby-names/:id', requireAuth, (req, res) => {
+  const ok = transaction(data => {
+    if (!data.babyNames) return false;
+    const idx = data.babyNames.findIndex(
+      n => n.id === req.params.id && n.householdId === req.session.householdId
+    );
+    if (idx === -1) return false;
+    data.babyNames.splice(idx, 1);
+    return true;
+  });
+  if (!ok) return res.status(404).json({ error: 'Nombre no encontrado.' });
   res.json({ ok: true });
 });
 

@@ -33,8 +33,10 @@ function defaultData() {
     calendarEvents: [], // { id, householdId, title, description, color, startDate, endDate,
                         //   startTime, endTime, allDay, createdByUserId, createdByUserName,
                         //   createdAt, updatedAt }
-    versusCards: []     // { id, householdId, text, creatorUserId, creatorUserName,
-                        //   targetUserId, createdAt }
+    versusCards: [],    // { id, householdId, text, creatorUserId, creatorUserName,
+                        //   targetUserId, createdAt },
+    babyNames: []       // { id, householdId, name, createdByUserId, createdByUserName,
+                        //   createdAt, scores: { [userId]: -1|1|2|3|4|5 } }
   };
 }
 

@@ -1,4 +1,4 @@
-const state = { me: null, currentWeekStart: null, weekData: null, swapContext: null, pendingComplete: null, lastActiveNav: 'dashboard', globalTasks: [], configureWeek: { assignments: [], pendingChanges: {} }, calendar: { month: null, today: null, todayMonth: null, events: [], dayViewDate: null, editingId: null, deletingId: null }, versus: { cards: [], armedDeleteId: null } };
+const state = { me: null, currentWeekStart: null, weekData: null, swapContext: null, pendingComplete: null, lastActiveNav: 'dashboard', globalTasks: [], configureWeek: { assignments: [], pendingChanges: {} }, calendar: { month: null, today: null, todayMonth: null, events: [], dayViewDate: null, editingId: null, deletingId: null }, versus: { cards: [], armedDeleteId: null }, names: [] };
 
 const AVATAR_COLORS = ['#c1652f', '#6f8f6a', '#7a6bb5', '#c14b4b', '#3f7a9e'];
 const CHART_COLORS = ['#c1652f', '#6f8f6a', '#7a6bb5', '#c14b4b', '#3f7a9e', '#e0a458', '#4a8f8b', '#a45c8c'];
@@ -134,6 +134,7 @@ function showPage(pageId, navBtnPage) {
   if (pageId === 'shopping-list') loadShoppingList();
   if (pageId === 'calendar') loadCalendar();
   if (pageId === 'versus') loadVersus();
+  if (pageId === 'names') loadNames();
   if (pageId === 'history') loadHistoryWeeks();
   if (pageId === 'stats') loadStats();
   if (pageId === 'configure-week') loadConfigureWeek();
@@ -2013,6 +2014,170 @@ if (versusForm) versusForm.addEventListener('submit', async e => {
     await loadVersus();
   } catch (err) {
     // Los mensajes del server son los pinned de la spec (RF-10): tal cual.
+    if (errEl) errEl.textContent = err.message;
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+});
+
+// ---------------- Nombres ----------------
+//
+// Lista compartida de sugerencias: el servidor ya devuelve los nombres en
+// orden (vetados al final, después por total descendente). Cada integrante
+// puede puntear cualquier nombre, incluso el propio, y borrar cualquiera.
+// El color de la barra izquierda de cada tarjeta sale de colorFor(autor),
+// igual que los avatares. Borrado de dos pasos con el mismo patrón de Versus:
+// "Eliminar" arma "¿Seguro?" y se desarma con timeout o clic afuera.
+
+let namesArmedDeleteId = null;
+let namesArmedTimeout = null;
+
+async function loadNames() {
+  const errEl = document.getElementById('names-error');
+  try {
+    const { names } = await api('/baby-names');
+    state.names = names;
+    if (errEl) errEl.textContent = '';
+    renderNames();
+  } catch (err) {
+    if (errEl) errEl.textContent = err.message;
+  }
+}
+
+function renderNames() {
+  const listEl = document.getElementById('names-list');
+  if (!listEl) return;
+  if (state.names.length === 0) {
+    listEl.innerHTML = '<p class="muted">Todavía no hay nombres sugeridos.</p>';
+    return;
+  }
+  const members = state.me ? state.me.members : [];
+  listEl.innerHTML = state.names.map((item, index) => {
+    const author = item.createdByUserName || '';
+    const scores = item.scores || {};
+    const vetoed = Object.values(scores).includes(-1);
+    const total = Object.values(scores)
+      .reduce((sum, value) => sum + (typeof value === 'number' && value > 0 ? value : 0), 0);
+    const isArmed = namesArmedDeleteId === item.id;
+    const scoreButtons = members.map(member => {
+      const current = scores[member.id];
+      const buttons = [-1, 1, 2, 3, 4, 5].map(score => {
+        const label = score === -1 ? 'Vetar' : String(score);
+        const active = current === score ? ' active' : '';
+        const vetoClass = score === -1 ? ' veto' : '';
+        return `<button type="button" class="names-score-btn${vetoClass}${active}" data-id="${item.id}" data-user="${member.id}" data-score="${score}" aria-label="${escapeHtml(member.name)}: ${label}">${label}</button>`;
+      }).join('');
+      return `
+        <div class="names-score-row">
+          <span class="names-score-label">${escapeHtml(member.name)}</span>
+          <div class="names-score-buttons">${buttons}</div>
+        </div>`;
+    }).join('');
+    return `
+      <article class="names-card${vetoed ? ' vetoed' : ''}${isArmed ? ' armed' : ''}" style="--names-author-color:${colorFor(author || '—')}">
+        <div class="names-card-header">
+          <span class="names-rank">#${index + 1}</span>
+          <h3 class="names-card-title">${escapeHtml(item.name)}</h3>
+          ${vetoed ? '<span class="names-veto-pill">Vetado</span>' : ''}
+        </div>
+        <div class="names-card-meta">
+          <span>Sugerido por ${escapeHtml(author || '—')}</span>
+          <span class="names-total">Puntaje total: ${total}</span>
+        </div>
+        <div class="names-scores">${scoreButtons}</div>
+        <button type="button" class="btn ghost small names-delete${isArmed ? ' armed' : ''}" data-id="${item.id}">${isArmed ? '¿Seguro?' : 'Eliminar'}</button>
+      </article>`;
+  }).join('');
+}
+
+function disarmNamesDelete() {
+  const btn = document.querySelector('.names-delete.armed');
+  if (btn) { btn.classList.remove('armed'); btn.textContent = 'Eliminar'; }
+  if (namesArmedTimeout) clearTimeout(namesArmedTimeout);
+  namesArmedTimeout = null;
+  namesArmedDeleteId = null;
+}
+
+const namesListEl = document.getElementById('names-list');
+if (namesListEl) namesListEl.addEventListener('click', async e => {
+  const scoreBtn = e.target.closest('.names-score-btn');
+  if (scoreBtn) {
+    const errEl = document.getElementById('names-error');
+    if (errEl) errEl.textContent = '';
+    scoreBtn.disabled = true;
+    try {
+      await api('/baby-names/' + scoreBtn.dataset.id + '/score', {
+        method: 'PUT',
+        body: JSON.stringify({ score: Number(scoreBtn.dataset.score) })
+      });
+      await loadNames();
+    } catch (err) {
+      if (errEl) errEl.textContent = err.message;
+    } finally {
+      scoreBtn.disabled = false;
+    }
+    return;
+  }
+  const deleteBtn = e.target.closest('.names-delete');
+  if (!deleteBtn) {
+    disarmNamesDelete();
+    return;
+  }
+  const id = deleteBtn.dataset.id;
+  if (namesArmedDeleteId === id) {
+    disarmNamesDelete();
+    try {
+      await api('/baby-names/' + id, { method: 'DELETE' });
+      await loadNames();
+    } catch (err) {
+      const errEl = document.getElementById('names-error');
+      if (errEl) errEl.textContent = err.message;
+    }
+    return;
+  }
+  disarmNamesDelete();
+  namesArmedDeleteId = id;
+  deleteBtn.classList.add('armed');
+  deleteBtn.textContent = '¿Seguro?';
+  namesArmedTimeout = setTimeout(disarmNamesDelete, 3000);
+});
+
+document.addEventListener('click', e => {
+  const insideNames = e.target && e.target.closest && e.target.closest('#names-list');
+  if (namesArmedDeleteId && !insideNames) disarmNamesDelete();
+});
+
+const namesAddBtn = document.getElementById('btn-names-add');
+if (namesAddBtn) namesAddBtn.addEventListener('click', () => {
+  const form = document.getElementById('form-new-name');
+  if (!form) return;
+  form.hidden = !form.hidden;
+  if (!form.hidden) {
+    const input = document.getElementById('new-name-text');
+    if (input) input.focus();
+  }
+});
+
+const namesForm = document.getElementById('form-new-name');
+if (namesForm) namesForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const errEl = document.getElementById('names-error');
+  if (errEl) errEl.textContent = '';
+  const input = document.getElementById('new-name-text');
+  const submitBtn = form.querySelector('button[type="submit"]');
+  const name = input ? input.value.trim() : '';
+  if (!name) {
+    if (errEl) errEl.textContent = 'Escribí un nombre.';
+    return;
+  }
+  if (submitBtn) submitBtn.disabled = true;
+  try {
+    await api('/baby-names', { method: 'POST', body: JSON.stringify({ name }) });
+    if (input) input.value = '';
+    form.hidden = true;
+    await loadNames();
+  } catch (err) {
     if (errEl) errEl.textContent = err.message;
   } finally {
     if (submitBtn) submitBtn.disabled = false;

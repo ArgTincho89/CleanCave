@@ -1,6 +1,17 @@
 {
-  "current": "v1.7.3",
+  "current": "v1.8.0",
   "versions": [
+    {
+      "version": "v1.8.0",
+      "date": "2026-11-22",
+      "features": [
+        "Nombres: nueva sección del hogar para sugerir nombres y puntearlos con -1, 1, 2, 3, 4 o 5",
+        "El ranking ordena por puntaje total y los nombres vetados quedan al final con su etiqueta"
+      ],
+      "fixes": [
+        "Service worker actualizado a cleancache-v9 para forzar la descarga limpia de los assets"
+      ]
+    },
     {
       "version": "v1.7.3",
       "date": "2026-09-27",

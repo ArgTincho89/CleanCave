@@ -455,6 +455,61 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
   .versus-side#versus-side-other { grid-column: 3; grid-row: 2; }
 }
 
+/* === Nombres === */
+/* Tarjetas del ranking compartido. La barra izquierda usa el color del autor
+   (colorFor) y se pasa por variable inline desde app.js. Mobile: una columna;
+   desde 640px: dos. */
+.names-list { display: grid; grid-template-columns: 1fr; gap: 14px; max-width: 880px; }
+.names-card {
+  --names-author-color: var(--primary);
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--names-author-color);
+  border-radius: var(--radius);
+  padding: 14px 16px 14px 18px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.names-card.vetoed { background: #fbf7f5; }
+.names-card.vetoed .names-card-title { color: #6b6259; }
+.names-card.armed { border-color: var(--danger); background: #fdf3f3; }
+.names-card-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.names-rank { font-size: 12px; font-weight: 700; color: var(--muted); min-width: 26px; }
+.names-card-title { margin: 0; font-size: 17px; flex: 1; min-width: 0; word-break: break-word; }
+.names-veto-pill {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
+  color: var(--danger); background: #fdecec; border-radius: 8px; padding: 2px 8px;
+}
+.names-card-meta {
+  display: flex; flex-wrap: wrap; gap: 4px 14px;
+  font-size: 12px; color: var(--muted);
+}
+.names-total { font-weight: 700; color: var(--primary-dark); }
+.names-scores {
+  display: flex; flex-direction: column; gap: 8px;
+  padding-top: 10px; border-top: 1px solid var(--line);
+}
+.names-score-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.names-score-label { font-size: 13px; font-weight: 600; min-width: 80px; }
+.names-score-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.names-score-btn {
+  min-width: 36px; min-height: 36px; padding: 4px 9px;
+  border: 1px solid var(--line); border-radius: 9px;
+  background: #fffdfb; color: var(--ink);
+  font-family: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer; touch-action: manipulation;
+}
+.names-score-btn:hover { border-color: var(--primary); background: #fdf6ee; }
+.names-score-btn.active { background: var(--primary); border-color: var(--primary); color: white; }
+.names-score-btn.veto { color: var(--danger); }
+.names-score-btn.veto.active { background: var(--danger); border-color: var(--danger); color: white; }
+.names-score-btn:disabled { opacity: .55; cursor: wait; }
+.names-delete { align-self: flex-end; }
+.names-delete.armed { background: var(--danger); color: white; border-color: var(--danger); }
+@media (min-width: 640px) {
+  .names-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* Configurar semana */
 .configure-week-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; max-width: 640px; }
 .configure-task-row {

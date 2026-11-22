@@ -2171,4 +2171,214 @@ describe('API', () => {
       expect(load().versusCards[0].text).toBe(xss);
     });
   });
+
+  describe('Nombres API', () => {
+    function authedAgent() {
+      const agent = request.agent(app);
+      return createHousehold(agent).then(() => agent);
+    }
+
+    function partnerAgent() {
+      const agent = request.agent(app);
+      return agent
+        .post('/api/auth/login')
+        .send({ username: 'bob', password: 'pass456' })
+        .then(() => agent);
+    }
+
+    function otherHouseholdAgent() {
+      const agent = request.agent(app);
+      return agent
+        .post('/api/auth/register-household')
+        .send({
+          householdName: 'Other Home',
+          members: [
+            { name: 'Charlie', username: 'charlie', password: 'pass' },
+            { name: 'Diana', username: 'diana', password: 'pass' }
+          ]
+        })
+        .then(() => agent);
+    }
+
+    function postName(agent, name) {
+      return agent.post('/api/baby-names').send({ name });
+    }
+
+    it('should require auth on all four routes', async () => {
+      expect((await request(app).get('/api/baby-names')).status).toBe(401);
+      expect((await request(app).post('/api/baby-names').send({ name: 'Ana' })).status).toBe(401);
+      expect((await request(app).put('/api/baby-names/id/score').send({ score: 5 })).status).toBe(401);
+      expect((await request(app).delete('/api/baby-names/id')).status).toBe(401);
+    });
+
+    it('GET /api/baby-names should return an empty list initially', async () => {
+      const agent = await authedAgent();
+      const res = await agent.get('/api/baby-names');
+      expect(res.status).toBe(200);
+      expect(res.body.names).toEqual([]);
+    });
+
+    it('POST /api/baby-names should reject missing, blank and overlong names', async () => {
+      const agent = await authedAgent();
+      const missing = await agent.post('/api/baby-names').send({});
+      expect(missing.status).toBe(400);
+      expect(missing.body.error).toBe('Escribí un nombre.');
+
+      const blank = await postName(agent, '   ');
+      expect(blank.status).toBe(400);
+      expect(blank.body.error).toBe('Escribí un nombre.');
+
+      const long = await postName(agent, 'x'.repeat(61));
+      expect(long.status).toBe(400);
+      expect(long.body.error).toBe('El nombre no puede tener más de 60 caracteres.');
+
+      const list = await agent.get('/api/baby-names');
+      expect(list.body.names).toHaveLength(0);
+    });
+
+    it('POST /api/baby-names should trim, accept exactly 60 chars and persist the item shape', async () => {
+      const agent = await authedAgent();
+      const me = await agent.get('/api/me');
+      const created = await postName(agent, '  ' + 'x'.repeat(60) + '  ');
+      expect(created.status).toBe(201);
+
+      const item = created.body.item;
+      expect(Object.keys(item).sort()).toEqual([
+        'createdAt',
+        'createdByUserId',
+        'createdByUserName',
+        'householdId',
+        'id',
+        'name',
+        'scores'
+      ]);
+      expect(item.name).toBe('x'.repeat(60));
+      expect(item.householdId).toBe(me.body.user.householdId);
+      expect(item.createdByUserId).toBe(me.body.user.id);
+      expect(item.createdByUserName).toBe('Alice');
+      expect(item.scores).toEqual({});
+      expect(item.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+      expect(load().babyNames[0]).toEqual(item);
+    });
+
+    it('should let both household members score the same name, including its author', async () => {
+      const agent = await authedAgent();
+      const bob = await partnerAgent();
+      const created = await postName(agent, 'Ana');
+      const id = created.body.item.id;
+      const me = await agent.get('/api/me');
+
+      const mine = await agent.put(`/api/baby-names/${id}/score`).send({ score: 4 });
+      expect(mine.status).toBe(200);
+      const theirs = await bob.put(`/api/baby-names/${id}/score`).send({ score: 5 });
+      expect(theirs.status).toBe(200);
+
+      const meId = me.body.user.id;
+      const bobId = me.body.members.find(m => m.name === 'Bob').id;
+      expect(theirs.body.item.scores[meId]).toBe(4);
+      expect(theirs.body.item.scores[bobId]).toBe(5);
+
+      const list = await agent.get('/api/baby-names');
+      expect(list.body.names[0].scores[meId] + list.body.names[0].scores[bobId]).toBe(9);
+    });
+
+    it('should replace an existing score for the same user', async () => {
+      const agent = await authedAgent();
+      const id = (await postName(agent, 'Ana')).body.item.id;
+      await agent.put(`/api/baby-names/${id}/score`).send({ score: 2 });
+      const res = await agent.put(`/api/baby-names/${id}/score`).send({ score: 5 });
+      const me = await agent.get('/api/me');
+      expect(res.body.item.scores[me.body.user.id]).toBe(5);
+      expect(Object.keys(res.body.item.scores)).toHaveLength(1);
+    });
+
+    it('GET /api/baby-names should sink vetoes and rank by descending total', async () => {
+      const agent = await authedAgent();
+      const bob = await partnerAgent();
+      const low = (await postName(agent, 'Baja')).body.item.id;
+      const high = (await postName(agent, 'Alta')).body.item.id;
+      const vetoed = (await postName(bob, 'Vetada')).body.item.id;
+
+      await agent.put(`/api/baby-names/${low}/score`).send({ score: 1 });
+      await bob.put(`/api/baby-names/${low}/score`).send({ score: 1 });
+      await agent.put(`/api/baby-names/${high}/score`).send({ score: 5 });
+      await bob.put(`/api/baby-names/${high}/score`).send({ score: 5 });
+      await agent.put(`/api/baby-names/${vetoed}/score`).send({ score: 5 });
+      await bob.put(`/api/baby-names/${vetoed}/score`).send({ score: -1 });
+
+      const res = await agent.get('/api/baby-names');
+      expect(res.body.names.map(n => n.id)).toEqual([high, low, vetoed]);
+    });
+
+    it('PUT score should reject 0, 6, strings and floats with the pinned error', async () => {
+      const agent = await authedAgent();
+      const id = (await postName(agent, 'Ana')).body.item.id;
+      const error = 'Puntaje inválido. Usá -1, 1, 2, 3, 4 o 5.';
+
+      for (const bad of [0, 6, '5', 1.5, null, true]) {
+        const res = await agent.put(`/api/baby-names/${id}/score`).send({ score: bad });
+        expect(res.status).toBe(400);
+        expect(res.body.error).toBe(error);
+      }
+
+      const list = await agent.get('/api/baby-names');
+      expect(list.body.names[0].scores).toEqual({});
+    });
+
+    it('should isolate names by household on read, score and delete', async () => {
+      const agent1 = await authedAgent();
+      const created = await postName(agent1, 'Ana');
+      const id = created.body.item.id;
+      await agent1.put(`/api/baby-names/${id}/score`).send({ score: 5 });
+
+      const agent2 = await otherHouseholdAgent();
+      expect((await agent2.get('/api/baby-names')).body.names).toEqual([]);
+      const scored = await agent2.put(`/api/baby-names/${id}/score`).send({ score: 1 });
+      expect(scored.status).toBe(404);
+      expect(scored.body.error).toBe('Nombre no encontrado.');
+      const deleted = await agent2.delete('/api/baby-names/' + id);
+      expect(deleted.status).toBe(404);
+      expect(deleted.body.error).toBe('Nombre no encontrado.');
+
+      const mine = await agent1.get('/api/baby-names');
+      expect(mine.body.names).toHaveLength(1);
+      expect(Object.values(mine.body.names[0].scores)).toEqual([5]);
+    });
+
+    it('should let either member delete any name in the household', async () => {
+      const agent = await authedAgent();
+      const bob = await partnerAgent();
+      const byAlice = (await postName(agent, 'Ana')).body.item.id;
+      const byBob = (await postName(bob, 'Luis')).body.item.id;
+
+      const fromBob = await bob.delete('/api/baby-names/' + byAlice);
+      expect(fromBob.status).toBe(200);
+      expect(fromBob.body).toEqual({ ok: true });
+      const fromAlice = await agent.delete('/api/baby-names/' + byBob);
+      expect(fromAlice.status).toBe(200);
+      expect(fromAlice.body).toEqual({ ok: true });
+
+      expect((await agent.get('/api/baby-names')).body.names).toEqual([]);
+    });
+
+    it('should return 404 for unknown ids on score and delete', async () => {
+      const agent = await authedAgent();
+      const scored = await agent.put('/api/baby-names/nonexistent/score').send({ score: 5 });
+      expect(scored.status).toBe(404);
+      expect(scored.body.error).toBe('Nombre no encontrado.');
+      const deleted = await agent.delete('/api/baby-names/nonexistent');
+      expect(deleted.status).toBe(404);
+      expect(deleted.body.error).toBe('Nombre no encontrado.');
+    });
+
+    it('should work with older data.json files that have no babyNames key', async () => {
+      const agent = await authedAgent();
+      transaction(data => { delete data.babyNames; });
+      expect((await agent.get('/api/baby-names')).body.names).toEqual([]);
+
+      const created = await postName(agent, 'Ana');
+      expect(created.status).toBe(201);
+      expect((await agent.get('/api/baby-names')).body.names).toHaveLength(1);
+    });
+  });
 });

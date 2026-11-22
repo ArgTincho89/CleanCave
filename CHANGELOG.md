@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.8.0
+
+- **Nombres**: nueva sección compartida del hogar para sugerir nombres y puntear cada uno con -1, 1, 2, 3, 4 o 5, incluidas las propias sugerencias.
+- **Ranking y veto**: los nombres se ordenan por puntaje total descendente; un -1 de cualquier integrante deja el nombre al final, con la etiqueta "Vetado" y visible en la lista.
+- **Gestión compartida**: cualquier integrante puede eliminar una sugerencia, con confirmación en dos pasos.
+- **PWA**: caché actualizada a v9 para forzar la descarga limpia de los assets.
+
 ## v1.7.3
 
 - **Calendario → "Nuevo evento" desde el detalle del día**: al hacer click en un día que ya tiene eventos se abre el detalle, y ahora esa pantalla también tiene el botón "Nuevo evento".
