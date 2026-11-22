@@ -1,6 +1,15 @@
 {
-  "current": "v1.8.0",
+  "current": "v1.8.1",
   "versions": [
+    {
+      "version": "v1.8.1",
+      "date": "2026-11-22",
+      "features": [],
+      "fixes": [
+        "Nombres: el puntaje del otro integrante ya no se puede modificar; se muestra como texto de solo lectura",
+        "Service worker actualizado a cleancache-v10 para forzar la descarga limpia de los assets"
+      ]
+    },
     {
       "version": "v1.8.0",
       "date": "2026-11-22",

@@ -2052,6 +2052,7 @@ function renderNames() {
     return;
   }
   const members = state.me ? state.me.members : [];
+  const myId = state.me && state.me.user && state.me.user.id;
   listEl.innerHTML = state.names.map((item, index) => {
     const author = item.createdByUserName || '';
     const scores = item.scores || {};
@@ -2059,13 +2060,23 @@ function renderNames() {
     const total = Object.values(scores)
       .reduce((sum, value) => sum + (typeof value === 'number' && value > 0 ? value : 0), 0);
     const isArmed = namesArmedDeleteId === item.id;
-    const scoreButtons = members.map(member => {
+    const scoreRows = members.map(member => {
       const current = scores[member.id];
+      if (member.id !== myId) {
+        let value = '<span class="names-score-empty">Sin puntaje</span>';
+        if (current === -1) value = '<span class="names-score-value veto">Vetado</span>';
+        else if ([1, 2, 3, 4, 5].includes(current)) value = `<span class="names-score-value">${current}</span>`;
+        return `
+        <div class="names-score-row">
+          <span class="names-score-label">${escapeHtml(member.name)}</span>
+          <span class="names-score-readonly">${value}</span>
+        </div>`;
+      }
       const buttons = [-1, 1, 2, 3, 4, 5].map(score => {
         const label = score === -1 ? 'Vetar' : String(score);
         const active = current === score ? ' active' : '';
         const vetoClass = score === -1 ? ' veto' : '';
-        return `<button type="button" class="names-score-btn${vetoClass}${active}" data-id="${item.id}" data-user="${member.id}" data-score="${score}" aria-label="${escapeHtml(member.name)}: ${label}">${label}</button>`;
+        return `<button type="button" class="names-score-btn${vetoClass}${active}" data-id="${item.id}" data-score="${score}" aria-label="${escapeHtml(member.name)}: ${label}">${label}</button>`;
       }).join('');
       return `
         <div class="names-score-row">
@@ -2084,7 +2095,7 @@ function renderNames() {
           <span>Sugerido por ${escapeHtml(author || '—')}</span>
           <span class="names-total">Puntaje total: ${total}</span>
         </div>
-        <div class="names-scores">${scoreButtons}</div>
+        <div class="names-scores">${scoreRows}</div>
         <button type="button" class="btn ghost small names-delete${isArmed ? ' armed' : ''}" data-id="${item.id}">${isArmed ? '¿Seguro?' : 'Eliminar'}</button>
       </article>`;
   }).join('');
@@ -2100,6 +2111,7 @@ function disarmNamesDelete() {
 
 const namesListEl = document.getElementById('names-list');
 if (namesListEl) namesListEl.addEventListener('click', async e => {
+  if (!namesListEl.contains(e.target)) return;
   const scoreBtn = e.target.closest('.names-score-btn');
   if (scoreBtn) {
     const errEl = document.getElementById('names-error');

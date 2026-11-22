@@ -504,6 +504,16 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
 .names-score-btn.veto { color: var(--danger); }
 .names-score-btn.veto.active { background: var(--danger); border-color: var(--danger); color: white; }
 .names-score-btn:disabled { opacity: .55; cursor: wait; }
+.names-score-readonly { display: flex; align-items: center; justify-content: flex-end; min-height: 36px; }
+.names-score-value {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 36px; min-height: 28px; padding: 2px 9px;
+  border: 1px solid var(--line); border-radius: 9px;
+  background: #f6f3ef; color: var(--ink);
+  font-size: 13px; font-weight: 600;
+}
+.names-score-value.veto { background: #fdecec; border-color: #fdecec; color: var(--danger); }
+.names-score-empty { font-size: 12px; font-style: italic; color: var(--muted); }
 .names-delete { align-self: flex-end; }
 .names-delete.armed { background: var(--danger); color: white; border-color: var(--danger); }
 @media (min-width: 640px) {

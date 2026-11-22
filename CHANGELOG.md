@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8.1
+
+- **Nombres**: cada integrante solo puede puntear desde su propia fila; el puntaje del otro se muestra como texto de solo lectura, sin botones ni zona clickeable.
+- **PWA**: caché actualizada a v10 para forzar la descarga limpia de los assets.
+
 ## v1.8.0
 
 - **Nombres**: nueva sección compartida del hogar para sugerir nombres y puntear cada uno con -1, 1, 2, 3, 4 o 5, incluidas las propias sugerencias.

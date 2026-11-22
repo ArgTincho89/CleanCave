@@ -2282,6 +2282,23 @@ describe('API', () => {
       expect(list.body.names[0].scores[meId] + list.body.names[0].scores[bobId]).toBe(9);
     });
 
+    it('should ignore a forged userId in the score body and write only the caller score', async () => {
+      const agent = await authedAgent();
+      const bob = await partnerAgent();
+      const id = (await postName(agent, 'Ana')).body.item.id;
+      const me = await agent.get('/api/me');
+      const callerId = me.body.user.id;
+      const partnerId = me.body.members.find(m => m.name === 'Bob').id;
+
+      const res = await agent.put(`/api/baby-names/${id}/score`).send({ score: 4, userId: partnerId });
+      expect(res.status).toBe(200);
+      expect(res.body.item.scores).toEqual({ [callerId]: 4 });
+      expect(res.body.item.scores[partnerId]).toBeUndefined();
+
+      const list = await bob.get('/api/baby-names');
+      expect(list.body.names[0].scores).toEqual({ [callerId]: 4 });
+    });
+
     it('should replace an existing score for the same user', async () => {
       const agent = await authedAgent();
       const id = (await postName(agent, 'Ana')).body.item.id;
