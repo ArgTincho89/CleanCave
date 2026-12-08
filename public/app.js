@@ -65,8 +65,18 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
 document.getElementById('btn-forgot').addEventListener('click', () => showAuthPanel('forgot'));
 document.getElementById('btn-forgot-cancel').addEventListener('click', () => showAuthPanel('login'));
 
+// Only one login (and one transition) at a time: a second tap, or the
+// keyboard's "Go" plus a tap, must not start a second sign-in.
+let loginInFlight = false;
 document.getElementById('form-login').addEventListener('submit', async e => {
   e.preventDefault();
+  if (loginInFlight) return;
+  loginInFlight = true;
+  const submitBtn = e.target.querySelector('button[type=submit]');
+  // aria-busy instead of disabled: the card must keep its look, because it is
+  // what turns into dust.
+  if (submitBtn) submitBtn.setAttribute('aria-busy', 'true');
+  const release = () => { loginInFlight = false; if (submitBtn) submitBtn.removeAttribute('aria-busy'); };
   const username = document.getElementById('login-username').value;
   const password = document.getElementById('login-password').value;
   const errEl = document.getElementById('login-error');
@@ -79,13 +89,12 @@ document.getElementById('form-login').addEventListener('submit', async e => {
     await request;
   } catch (err) {
     errEl.textContent = err.message;
+    release();
     return;
   }
   const prepared = await planned;
   // Credentials are valid: play the dust-and-broom transition while the app
   // loads behind the login screen.
-  const submitBtn = e.target.querySelector('button[type=submit]');
-  if (submitBtn) submitBtn.disabled = true;
   LoginTransition.play(prepared, {
     card: document.querySelector('.login-card'),
     mark: document.querySelector('.login-mark'),
@@ -95,7 +104,7 @@ document.getElementById('form-login').addEventListener('submit', async e => {
     onReveal: () => { if (state.me) loadDashboard({ intro: true }); },
     onDone: () => {
       document.getElementById('view-login').hidden = true;
-      if (submitBtn) submitBtn.disabled = false;
+      release();
     }
   });
 });
@@ -1405,10 +1414,11 @@ document.getElementById('btn-profile').addEventListener('click', () => showPage(
 document.getElementById('btn-profile-mobile').addEventListener('click', () => showPage('profile', null));
 document.getElementById('profile-back').addEventListener('click', () => showPage(state.lastActiveNav, state.lastActiveNav));
 
-// Clic en cualquier avatar con foto abre el modal (delegación).
+// Clic en cualquier avatar con foto abre el modal (delegación), salvo el de
+// los botones de perfil: ese solo navega al perfil, y ahí la foto se agranda.
 document.getElementById('view-app').addEventListener('click', e => {
   const avatar = e.target.closest('.avatar');
-  if (!avatar) return;
+  if (!avatar || avatar.closest('#btn-profile, #btn-profile-mobile')) return;
   const img = avatar.querySelector('img');
   if (!img) return;
   document.getElementById('avatar-modal-img').innerHTML = avatar.innerHTML;

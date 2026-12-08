@@ -1,4 +1,4 @@
-const CACHE = 'cleancache-v13';
+const CACHE = 'cleancache-v14';
 const APP_SHELL = [
   '/',
   '/index.html',

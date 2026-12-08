@@ -647,9 +647,14 @@
     startApp().then(end, end);
   }
 
+  let playing = false;
   function play(prep, opts) {
-    const { card, mark, brand, viewLogin, startApp, onReveal = () => {}, onDone } = opts;
-    const o = { ...opts, onReveal };
+    // Never run two transitions on top of each other.
+    if (playing) return;
+    playing = true;
+    const { card, mark, brand, viewLogin, startApp, onReveal = () => {} } = opts;
+    const onDone = () => { playing = false; opts.onDone(); };
+    const o = { ...opts, onReveal, onDone };
     if (!prep || prep.vw !== window.innerWidth || prep.vh !== window.innerHeight) return plainExit(o);
 
     const { vw, vh, dpr, ground, pileCx, tipStart } = prep;
