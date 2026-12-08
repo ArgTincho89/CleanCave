@@ -1,13 +1,21 @@
 const state = { me: null, currentWeekStart: null, weekData: null, swapContext: null, pendingComplete: null, lastActiveNav: 'dashboard', globalTasks: [], configureWeek: { assignments: [], pendingChanges: {} }, calendar: { month: null, today: null, todayMonth: null, events: [], dayViewDate: null, editingId: null, deletingId: null }, versus: { cards: [], armedDeleteId: null }, names: [] };
 
-const AVATAR_COLORS = ['#c1652f', '#6f8f6a', '#7a6bb5', '#c14b4b', '#3f7a9e'];
-const CHART_COLORS = ['#c1652f', '#6f8f6a', '#7a6bb5', '#c14b4b', '#3f7a9e', '#e0a458', '#4a8f8b', '#a45c8c'];
+// Each household member owns one of the two brand colors (by member order),
+// so the same person is the same color everywhere: wheel, avatars, bars.
+const PERSON_COLORS = ['#2447C8', '#F26B1D', '#17774B', '#6B4FB8'];
+const PERSON_SOFT = ['#DFE6FB', '#FDE7D8', '#DDF1E6', '#ECE6FA'];
 
-function colorFor(name) {
+function memberIndex(nameOrId) {
+  const members = (state.me && state.me.members) || [];
+  const i = members.findIndex(m => m.id === nameOrId || m.name === nameOrId);
+  if (i >= 0) return i;
   let sum = 0;
-  for (const c of name) sum += c.charCodeAt(0);
-  return AVATAR_COLORS[sum % AVATAR_COLORS.length];
+  for (const c of String(nameOrId || '')) sum += c.charCodeAt(0);
+  return sum % PERSON_COLORS.length;
 }
+function colorFor(nameOrId) { return PERSON_COLORS[memberIndex(nameOrId) % PERSON_COLORS.length]; }
+function softFor(nameOrId) { return PERSON_SOFT[memberIndex(nameOrId) % PERSON_SOFT.length]; }
+function personStyle(user) { return `--person:${colorFor(user.id || user.name)}`; }
 function initials(name) {
   return name.trim().slice(0, 2).toUpperCase();
 }
@@ -17,9 +25,9 @@ function formatDateTime(iso) {
 }
 function avatarHtml(user, sizeClass) {
   if (user.avatar) {
-    return `<span class="avatar ${sizeClass}"><img src="${user.avatar}" alt="${user.name}"></span>`;
+    return `<span class="avatar ${sizeClass}" style="${personStyle(user)}"><img src="${user.avatar}" alt="${escapeHtml(user.name)}"></span>`;
   }
-  return `<span class="avatar ${sizeClass}" style="background:${colorFor(user.name)}">${initials(user.name)}</span>`;
+  return `<span class="avatar ${sizeClass}" style="${personStyle(user)}" aria-hidden="true">${escapeHtml(initials(user.name))}</span>`;
 }
 // Reemplaza un <span id="..."> existente por el avatar actualizado, conservando el id.
 function setAvatarEl(id, user, sizeClass) {
@@ -63,12 +71,33 @@ document.getElementById('form-login').addEventListener('submit', async e => {
   const password = document.getElementById('login-password').value;
   const errEl = document.getElementById('login-error');
   errEl.textContent = '';
+  // Plan the dust transition while the login request is in flight.
+  const request = api('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
+  let planned;
+  try { planned = LoginTransition.prepare(document.querySelector('.login-card')); } catch (_) { planned = Promise.resolve(null); }
   try {
-    await api('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
-    await boot();
+    await request;
   } catch (err) {
     errEl.textContent = err.message;
+    return;
   }
+  const prepared = await planned;
+  // Credentials are valid: play the dust-and-broom transition while the app
+  // loads behind the login screen.
+  const submitBtn = e.target.querySelector('button[type=submit]');
+  if (submitBtn) submitBtn.disabled = true;
+  LoginTransition.play(prepared, {
+    card: document.querySelector('.login-card'),
+    mark: document.querySelector('.login-mark'),
+    brand: document.querySelector('.login-brand'),
+    viewLogin: document.getElementById('view-login'),
+    startApp: () => boot({ keepLogin: true }),
+    onReveal: () => { if (state.me) loadDashboard({ intro: true }); },
+    onDone: () => {
+      document.getElementById('view-login').hidden = true;
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
 });
 
 document.getElementById('form-forgot').addEventListener('submit', async e => {
@@ -120,15 +149,28 @@ document.getElementById('btn-logout-mobile').addEventListener('click', async () 
 
 // ---------------- Nav / páginas ----------------
 
+// Pages that live inside the mobile "Más" sheet light up the "Más" tab.
+const TABBAR_PAGES = ['dashboard', 'calendar', 'shopping-list', 'tasks'];
+
 function showPage(pageId, navBtnPage) {
-  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-  document.getElementById('page-' + pageId).classList.add('active');
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-  if (navBtnPage) {
-    const btn = document.querySelector(`.nav-btn[data-page="${navBtnPage}"]`);
-    if (btn) btn.classList.add('active');
-    state.lastActiveNav = navBtnPage;
+  const target = document.getElementById('page-' + pageId);
+  const changed = !target.classList.contains('active');
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active', 'entering'));
+  target.classList.add('active');
+  if (changed) {
+    void target.offsetWidth;
+    target.classList.add('entering');
+    window.scrollTo({ top: 0 });
   }
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    const on = !!navBtnPage && b.dataset.page === navBtnPage;
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  document.getElementById('tabbar-more').classList.toggle('active', !!navBtnPage && !TABBAR_PAGES.includes(navBtnPage));
+  closeMoreSheet();
+  if (navBtnPage) state.lastActiveNav = navBtnPage;
+  if (pageId === 'dashboard' && changed && state.me) loadDashboard({ intro: true });
   if (pageId === 'tasks') loadTasks();
   if (pageId === 'global-tasks') { loadGlobalTasks(); loadGlobalTasksHistory(); }
   if (pageId === 'shopping-list') loadShoppingList();
@@ -154,6 +196,24 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
   btn.addEventListener('click', () => showPage(btn.dataset.page, btn.dataset.page));
 });
 
+const moreSheet = document.getElementById('more-sheet');
+const moreBtn = document.getElementById('tabbar-more');
+function closeMoreSheet() {
+  if (moreSheet.hidden) return;
+  moreSheet.hidden = true;
+  moreBtn.setAttribute('aria-expanded', 'false');
+}
+moreBtn.addEventListener('click', () => {
+  moreSheet.hidden = !moreSheet.hidden;
+  moreBtn.setAttribute('aria-expanded', String(!moreSheet.hidden));
+  if (!moreSheet.hidden) {
+    const first = moreSheet.querySelector('.nav-btn');
+    if (first) first.focus();
+  }
+});
+moreSheet.addEventListener('click', e => { if (e.target === moreSheet) closeMoreSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !moreSheet.hidden) { closeMoreSheet(); moreBtn.focus(); } });
+
 // ---------------- Version info / changelog ----------------
 
 document.getElementById('version-info').addEventListener('click', () => {
@@ -168,10 +228,10 @@ async function loadVersion() {
     const { current, versions } = await (await fetch('/version.json')).json();
     document.getElementById('current-version').textContent = current;
     document.getElementById('changelog-content').innerHTML = versions.map(v => `
-      <div style="margin-bottom:16px;">
-        <strong>${v.version}</strong> <span class="muted">(${v.date})</span>
-        ${v.features.length ? '<div style="margin-top:4px;"><em>Nuevo:</em><ul>' + v.features.map(f => '<li>' + f + '</li>').join('') + '</ul></div>' : ''}
-        ${v.fixes.length ? '<div><em>Correcciones:</em><ul>' + v.fixes.map(f => '<li>' + f + '</li>').join('') + '</ul></div>' : ''}
+      <div class="changelog-entry">
+        <h4>${v.version} <span class="hint">${v.date}</span></h4>
+        ${v.features.length ? '<p class="changelog-kind">Nuevo</p><ul>' + v.features.map(f => '<li>' + f + '</li>').join('') + '</ul>' : ''}
+        ${v.fixes.length ? '<p class="changelog-kind">Correcciones</p><ul>' + v.fixes.map(f => '<li>' + f + '</li>').join('') + '</ul>' : ''}
       </div>
     `).join('');
   } catch {}
@@ -204,17 +264,21 @@ async function registerOneSignal(userId) {
   });
 }
 
-async function boot() {
+async function boot(opts = {}) {
   try {
     const me = await api('/me');
     state.me = me;
-    document.getElementById('view-login').hidden = true;
+    if (!opts.keepLogin) document.getElementById('view-login').hidden = true;
     document.getElementById('view-app').hidden = false;
     document.getElementById('household-name').textContent = me.household.name;
+    document.getElementById('household-name-mobile').textContent = me.household.name;
     document.getElementById('current-user-name').textContent = me.user.name;
     setAvatarEl('profile-avatar', me.user, 'small');
+    setAvatarEl('profile-avatar-mobile', me.user, 'small');
     await loadNotifications();
-    await loadDashboard();
+    // During the login transition the dashboard intro starts when the broom
+    // begins to reveal the app, not behind the curtain.
+    if (!opts.keepLogin) await loadDashboard({ intro: true });
     registerOneSignal(me.user.id);
   } catch (err) {
     document.getElementById('view-login').hidden = false;
@@ -224,10 +288,23 @@ async function boot() {
 
 // ---------------- Notifications ----------------
 
-document.getElementById('btn-notifications').addEventListener('click', async () => {
-  const panel = document.getElementById('notifications-panel');
-  panel.hidden = !panel.hidden;
-  if (!panel.hidden) await loadNotifications();
+const notifBtn = document.getElementById('btn-notifications');
+const notifPanel = document.getElementById('notifications-panel');
+function setNotifPanel(open) {
+  notifPanel.hidden = !open;
+  notifBtn.setAttribute('aria-expanded', String(open));
+}
+notifBtn.addEventListener('click', async () => {
+  setNotifPanel(notifPanel.hidden);
+  if (!notifPanel.hidden) await loadNotifications();
+});
+document.addEventListener('pointerdown', e => {
+  if (notifPanel.hidden) return;
+  if (notifPanel.contains(e.target) || notifBtn.contains(e.target) || e.target.closest('.cc-popover, .modal-overlay')) return;
+  setNotifPanel(false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !notifPanel.hidden && !document.querySelector('.modal-overlay:not([hidden])')) { setNotifPanel(false); notifBtn.focus(); }
 });
 
 async function loadNotifications() {
@@ -266,7 +343,7 @@ async function loadNotifications() {
       // Estado a mostrar: pendiente (con/sin mi voto) o cerrada.
       let stateLine = '';
       if (wp.status !== 'pending') {
-        stateLine = `<div class="wp-progress ${wp.status === 'accepted' ? 'wp-ok' : 'wp-no'}">${wp.status === 'accepted' ? 'Aceptada — se aplicó la nueva configuración ✅' : 'Rechazada — la semana queda como estaba ❌'}</div>`;
+        stateLine = `<div class="wp-progress ${wp.status === 'accepted' ? 'wp-ok' : 'wp-no'}">${wp.status === 'accepted' ? 'Aceptada: se aplicó la nueva configuración.' : 'Rechazada: la semana queda como estaba.'}</div>`;
       } else if (wp.myDecision) {
         stateLine = `<div class="wp-progress muted">Ya respondiste (${wp.myDecision === 'accept' ? 'aceptaste' : 'rechazaste'}). Te avisaremos cuando la propuesta se cierre.</div>`;
       }
@@ -285,9 +362,10 @@ async function loadNotifications() {
     }
 
     return `
-      <div class="notif-item${isWeekProposal ? ' week-proposal-notif' : ''}">
+      <div class="notif-item${isWeekProposal ? ' week-proposal-notif' : ''}${n.read ? '' : ' is-unread'}">
         <div class="notif-top">
-          <span>${n.read ? '' : '🔵 '}${n.message}</span>
+          ${n.read ? '' : '<span class="notif-unread-dot" aria-label="Sin leer"></span>'}
+          <span class="notif-msg">${n.message}</span>
           ${n.read ? '' : `<button data-id="${n.id}" class="mark-read">Marcar leída</button>`}
         </div>
         ${detail}
@@ -335,7 +413,7 @@ async function respondSwap(swapId, decision, responseMessage) {
     await loadNotifications();
     await loadDashboard();
   } catch (err) {
-    alert(err.message);
+    UI.toast(err.message, 'error');
   }
 }
 
@@ -397,7 +475,7 @@ async function loadConfigureWeek() {
     return `
       <div class="configure-task-row" data-id="${a.id}">
         <div class="ctr-task">
-          <span class="ctr-name">${a.taskName}</span>
+          <span class="ctr-name">${escapeHtml(a.taskName)}</span>
           <span class="ctr-freq">${a.frequencyLabel}</span>
           ${a.carriedOver ? '<span class="carried-badge">Atrasada</span>' : ''}
         </div>
@@ -408,6 +486,7 @@ async function loadConfigureWeek() {
     `;
   }).join('');
 
+  UI.enhanceAll(listEl);
   listEl.querySelectorAll('.configure-task-select').forEach(sel => {
     if (sel.disabled) return;
     sel.addEventListener('change', () => {
@@ -419,6 +498,7 @@ async function loadConfigureWeek() {
       } else {
         state.configureWeek.pendingChanges[assignmentId] = target;
       }
+      sel.closest('.configure-task-row').classList.toggle('is-changed', target !== current);
       updateConfigureWeekSummary();
     });
   });
@@ -440,7 +520,7 @@ function updateConfigureWeekSummary() {
     return m ? m.name : '?';
   };
   statusEl.innerHTML = `
-    <div class="configure-preview card">
+    <div class="proposal-card">
       <strong>${pending.length} cambio${pending.length === 1 ? '' : 's'} pendiente${pending.length === 1 ? '' : 's'}:</strong>
       <ul>
         ${pending.map(([assignmentId, toUserId]) => {
@@ -448,7 +528,7 @@ function updateConfigureWeekSummary() {
           return `<li>${a ? a.taskName : 'Tarea'} → ${nameOf(toUserId)}</li>`;
         }).join('')}
       </ul>
-      <p class="hint">Al confirmar, se genera una propuesta que le llega a todos. Se aplica recién cuando todos la aceptan.</p>
+      <p class="hint">Al enviarla, se genera una propuesta que le llega a todos. Se aplica recién cuando todos la aceptan.</p>
     </div>
   `;
 }
@@ -462,7 +542,7 @@ function weekProposalCardHtml(p) {
   const isMine = p.proposedByUserId === (state.me && state.me.user && state.me.user.id);
   let stateLine = '';
   if (p.status !== 'pending') {
-    stateLine = `<div class="wp-progress ${p.status === 'accepted' ? 'wp-ok' : 'wp-no'}">${p.status === 'accepted' ? 'Aceptada — se aplicó la nueva configuración ✅' : 'Rechazada — la semana queda como estaba ❌'}</div>`;
+    stateLine = `<div class="wp-progress ${p.status === 'accepted' ? 'wp-ok' : 'wp-no'}">${p.status === 'accepted' ? 'Aceptada: se aplicó la nueva configuración.' : 'Rechazada: la semana queda como estaba.'}</div>`;
   } else if (isMine) {
     stateLine = `<div class="wp-progress muted">Tu propuesta está esperando ${votersLeft} respuesta${votersLeft === 1 ? '' : 's'}.</div>`;
   } else if (p.myDecision) {
@@ -472,7 +552,7 @@ function weekProposalCardHtml(p) {
   }
   const canRespond = p.status === 'pending' && !p.myDecision && !isMine;
   return `
-    <div class="configure-preview card week-proposal-card">
+    <div class="proposal-card week-proposal-card">
       <strong>${p.proposedByUserName} propuso reasignar ${(p.changes || []).length} tarea${(p.changes || []).length === 1 ? '' : 's'}:</strong>
       <ul class="wp-changes">${changesHtml}</ul>
       ${p.acceptedCount > 0 ? `<div class="wp-progress muted">${p.acceptedCount} de ${p.totalVoters} aceptaron.</div>` : ''}
@@ -547,7 +627,7 @@ async function respondWeekProposal(proposalId, decision) {
     // reflejar que ya respondió (o que la propuesta se cerró).
     if (state.lastActiveNav === 'configure-week') await loadConfigureWeek();
   } catch (err) {
-    alert(err.message);
+    UI.toast(err.message, 'error');
   }
 }
 
@@ -586,25 +666,257 @@ function thisWeekStart() {
   return y + '-' + m + '-' + dd;
 }
 
-async function loadDashboard() {
+async function loadDashboard(opts = {}) {
   const weekStart = thisWeekStart();
   const { byUser, weekStart: actualWeek, currentUserId } = await api('/assignments?weekStart=' + weekStart);
   state.currentWeekStart = actualWeek;
   state.weekData = { byUser, currentUserId };
   document.getElementById('week-label').textContent = new Date(actualWeek + 'T00:00:00')
-    .toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' });
+    .toLocaleDateString('es-AR', { day: 'numeric', month: 'long' });
+  document.getElementById('week-kicker').textContent = daysLeftLabel(actualWeek);
 
   await loadWeekProposalBanner(actualWeek);
-
-  const container = document.getElementById('columns');
-  container.innerHTML = '';
 
   const entries = Object.values(byUser);
   const me = entries.find(e => e.user.id === currentUserId);
   const others = entries.filter(e => e.user.id !== currentUserId);
+  const ordered = (me ? [me] : []).concat(others);
 
+  renderWeekWheel(ordered, currentUserId, !!opts.intro);
+
+  const container = document.getElementById('columns');
+  container.innerHTML = '';
   if (me) container.appendChild(renderMyColumn(me));
   others.forEach(o => container.appendChild(renderPartnerColumn(o)));
+}
+
+// The week closes next Sunday at 08:00 (same rule as the server).
+function daysLeftLabel(weekStart) {
+  const end = new Date(weekStart + 'T08:00:00');
+  end.setDate(end.getDate() + 7);
+  const days = Math.ceil((end - new Date()) / 86400000);
+  if (days <= 1) return 'Último día de la semana';
+  return `Quedan ${days} días`;
+}
+
+// ---------------- The week wheel ----------------
+//
+// One ring, one segment per assignment of the week. Each member owns a
+// contiguous arc in their color, so the split of the ring IS the split of
+// the load. Done tasks fill their segment. Segment nodes are keyed by
+// assignment id and survive re-renders: completing a task only tweens that
+// segment, and a swap or reassignment glides segments to their new place.
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const WHEEL = { cx: 160, cy: 160, r: 128, segs: new Map(), people: new Map() };
+const WHEEL_GROUP_GAP = 7;   // degrees between members
+const WHEEL_SEG_GAP = 1.4;   // degrees between tasks
+
+function wheelSvg() {
+  const svg = document.getElementById('week-wheel');
+  if (!svg.dataset.built) {
+    svg.dataset.built = '1';
+    let ticks = '';
+    for (let i = 0; i < 60; i++) {
+      const a = (i / 60) * Math.PI * 2;
+      const r1 = 152, r2 = i % 5 === 0 ? 146 : 149;
+      ticks += `<line class="tick" x1="${160 + r1 * Math.cos(a)}" y1="${160 + r1 * Math.sin(a)}" x2="${160 + r2 * Math.cos(a)}" y2="${160 + r2 * Math.sin(a)}"/>`;
+    }
+    svg.innerHTML = `<g class="wheel-ticks">${ticks}</g><g id="wheel-spin"><g id="wheel-segs" transform="rotate(-90 160 160)"></g></g>`;
+    bindWheelPointer(svg);
+  }
+  return svg;
+}
+
+function wheelLayout(ordered) {
+  const groups = ordered.filter(e => e.tasks.length > 0);
+  const total = groups.reduce((s, e) => s + e.tasks.length, 0);
+  const layout = [];
+  if (!total) return layout;
+  const groupGaps = groups.length > 1 ? groups.length * WHEEL_GROUP_GAP : 0;
+  const per = (360 - groupGaps) / total;
+  let cursor = groups.length > 1 ? WHEEL_GROUP_GAP / 2 : 0;
+  groups.forEach(e => {
+    const sorted = [...e.tasks].sort((a, b) => (a.status === 'done') === (b.status === 'done') ? 0 : a.status === 'done' ? -1 : 1);
+    sorted.forEach(t => {
+      layout.push({ task: t, user: e.user, start: cursor + WHEEL_SEG_GAP / 2, len: Math.max(0.6, per - WHEEL_SEG_GAP) });
+      cursor += per;
+    });
+    cursor += groups.length > 1 ? WHEEL_GROUP_GAP : 0;
+  });
+  return layout;
+}
+
+function makeArc(cls) {
+  const c = document.createElementNS(SVG_NS, 'circle');
+  c.setAttribute('class', cls);
+  c.setAttribute('cx', WHEEL.cx);
+  c.setAttribute('cy', WHEEL.cy);
+  c.setAttribute('r', WHEEL.r);
+  c.setAttribute('pathLength', '360');
+  return c;
+}
+
+function setArc(el, start, len) {
+  el.setAttribute('stroke-dasharray', `${Math.max(0, len)} ${360}`);
+  el.setAttribute('stroke-dashoffset', String(-start));
+}
+
+function paintSeg(seg) {
+  const start = Motion.value('wh:s:' + seg.id) || 0;
+  const len = Motion.value('wh:l:' + seg.id) || 0;
+  const fill = Motion.value('wh:f:' + seg.id) || 0;
+  setArc(seg.track, start, len);
+  setArc(seg.hit, start, len);
+  setArc(seg.fill, start, len * fill);
+}
+
+function renderWeekWheel(ordered, currentUserId, intro) {
+  const svg = wheelSvg();
+  const segsG = svg.querySelector('#wheel-segs');
+  const layout = wheelLayout(ordered);
+  const seen = new Set();
+
+  if (intro) {
+    Motion.reset('wh:');
+    Motion.reset('my:');
+    WHEEL.segs.forEach(s => s.g.remove());
+    WHEEL.segs.clear();
+    Motion.to('wh:spin', 0, {
+      from: -150, dur: 1400, ease: Motion.ease.expo,
+      onUpdate: v => svg.querySelector('#wheel-spin').setAttribute('transform', `rotate(${v} 160 160)`)
+    });
+  }
+
+  let doneIndex = 0;
+  layout.forEach((item, i) => {
+    const id = item.task.id;
+    seen.add(id);
+    let seg = WHEEL.segs.get(id);
+    const color = colorFor(item.user.id);
+    if (!seg) {
+      const g = document.createElementNS(SVG_NS, 'g');
+      g.setAttribute('class', 'seg');
+      const track = makeArc('seg-track');
+      const fill = makeArc('seg-fill');
+      const hit = makeArc('seg-hit');
+      g.append(track, fill, hit);
+      segsG.appendChild(g);
+      seg = { id, g, track, fill, hit };
+      WHEEL.segs.set(id, seg);
+    }
+    seg.task = item.task;
+    seg.user = item.user;
+    seg.mine = item.user.id === currentUserId;
+    seg.mid = item.start + item.len / 2;
+    seg.track.setAttribute('stroke', softFor(item.user.id));
+    seg.fill.setAttribute('stroke', color);
+    const done = item.task.status === 'done' ? 1 : 0;
+    const paint = () => paintSeg(seg);
+    const isNew = !Motion.value('wh:l:' + id);
+    // New segments grow out of their own start; existing ones glide.
+    if (isNew) Motion.to('wh:s:' + id, item.start, { from: item.start, dur: 1, onUpdate: paint });
+    else Motion.to('wh:s:' + id, item.start, { dur: 700, onUpdate: paint });
+    Motion.to('wh:l:' + id, item.len, { dur: intro ? 900 : 600, delay: intro ? 120 + i * 22 : 0, onUpdate: paint });
+    if (done) doneIndex++;
+    Motion.to('wh:f:' + id, done, { dur: 650, delay: intro ? 700 + doneIndex * 55 : 0, ease: Motion.ease.out, onUpdate: paint });
+  });
+
+  WHEEL.segs.forEach((seg, id) => {
+    if (seen.has(id)) return;
+    WHEEL.segs.delete(id);
+    Motion.to('wh:l:' + id, 0, { dur: 400, onUpdate: () => paintSeg(seg) }).then(() => seg.g.remove());
+  });
+
+  // Center counter and caption.
+  const all = ordered.flatMap(e => e.tasks);
+  const doneAll = all.filter(t => t.status === 'done').length;
+  Motion.count(document.getElementById('wheel-done'), 'wh:count', doneAll, { dur: intro ? 1300 : 600, delay: intro ? 500 : 0 });
+  document.getElementById('wheel-total').textContent = all.length;
+  document.getElementById('wheel-caption').textContent = wheelCaption(ordered, currentUserId);
+
+  renderPeopleMeters(ordered, intro);
+}
+
+function wheelCaption(ordered, currentUserId) {
+  if (!ordered.some(e => e.tasks.length)) return 'Esta semana no hay tareas en la rotación.';
+  const left = e => e.tasks.filter(t => t.status !== 'done').length;
+  const me = ordered.find(e => e.user.id === currentUserId);
+  const partner = ordered.find(e => e.user.id !== currentUserId);
+  const mine = me ? left(me) : 0;
+  const theirs = partner ? left(partner) : 0;
+  if (mine === 0 && theirs === 0) return 'Semana cumplida por los dos.';
+  if (mine === 0) return `Ya hiciste todo lo tuyo. A ${partner.user.name} ${theirs === 1 ? 'le queda 1 tarea' : `le quedan ${theirs}`}.`;
+  const minePart = mine === 1 ? 'Te queda 1 tarea' : `Te quedan ${mine} tareas`;
+  if (!partner) return minePart + '.';
+  if (theirs === 0) return `${minePart}; ${partner.user.name} ya terminó.`;
+  return `${minePart}; a ${partner.user.name}, ${theirs}.`;
+}
+
+function renderPeopleMeters(ordered, intro) {
+  const box = document.getElementById('wheel-people');
+  const seen = new Set();
+  ordered.forEach((e, i) => {
+    const id = e.user.id;
+    seen.add(id);
+    let row = WHEEL.people.get(id);
+    if (!row || !box.contains(row.el)) {
+      const el = document.createElement('div');
+      el.className = 'person-meter';
+      el.innerHTML = `${avatarHtml(e.user, 'small')}<span class="pm-name"></span><span class="pm-count"></span><div class="pm-bar"><div class="pm-fill"></div></div>`;
+      box.appendChild(el);
+      row = { el };
+      WHEEL.people.set(id, row);
+    }
+    row.el.setAttribute('style', personStyle(e.user));
+    row.el.querySelector('.pm-name').textContent = e.user.name;
+    const done = e.tasks.filter(t => t.status === 'done').length;
+    row.el.querySelector('.pm-count').textContent = `${done} de ${e.tasks.length}`;
+    const fill = row.el.querySelector('.pm-fill');
+    const pct = e.tasks.length ? done / e.tasks.length : 0;
+    Motion.to('pm:' + id, pct, { from: intro ? 0 : undefined, dur: 900, delay: intro ? 600 + i * 120 : 0, onUpdate: v => { fill.style.transform = `scaleX(${v})`; } });
+  });
+  WHEEL.people.forEach((row, id) => { if (!seen.has(id)) { row.el.remove(); WHEEL.people.delete(id); } });
+
+  let bal = box.querySelector('.wheel-balance');
+  if (!bal) { bal = document.createElement('p'); bal.className = 'wheel-balance'; box.appendChild(bal); }
+  box.appendChild(bal);
+  const loads = ordered.map(e => `<strong>${e.tasks.length}</strong> para ${escapeHtml(e.user.name)}`);
+  bal.innerHTML = ordered.length > 1 ? `Reparto de esta semana: ${loads.slice(0, -1).join(', ')} y ${loads[loads.length - 1]}.` : '';
+}
+
+function bindWheelPointer(svg) {
+  const tip = document.getElementById('wheel-tip');
+  const segFrom = target => {
+    const g = target.closest && target.closest('.seg');
+    if (!g) return null;
+    for (const seg of WHEEL.segs.values()) if (seg.g === g) return seg;
+    return null;
+  };
+  let hovered = null;
+  svg.addEventListener('pointermove', e => {
+    const seg = segFrom(e.target);
+    if (hovered && hovered !== seg) hovered.g.classList.remove('is-hover');
+    hovered = seg;
+    if (!seg) { tip.hidden = true; return; }
+    seg.g.classList.add('is-hover');
+    const a = (seg.mid - 90) * Math.PI / 180;
+    tip.style.left = ((160 + 128 * Math.cos(a)) / 320 * 100) + '%';
+    tip.style.top = ((160 + 128 * Math.sin(a)) / 320 * 100) + '%';
+    const t = seg.task;
+    const status = t.status === 'done' ? `Hecha el ${formatDateTime(t.completedAt)}` : (seg.mine ? 'Pendiente: tocá para marcarla' : 'Pendiente');
+    tip.innerHTML = `${escapeHtml(t.taskName)}<small>${escapeHtml(seg.user.name)}</small><small>${status}</small>`;
+    tip.hidden = false;
+  });
+  svg.addEventListener('pointerleave', () => {
+    tip.hidden = true;
+    if (hovered) hovered.g.classList.remove('is-hover');
+    hovered = null;
+  });
+  svg.addEventListener('click', e => {
+    const seg = segFrom(e.target);
+    if (seg && seg.mine && seg.task.status !== 'done') openConfirmModal(seg.task);
+  });
 }
 
 // Banner en el dashboard para las propuestas de configuración semanal de la
@@ -631,100 +943,92 @@ async function loadWeekProposalBanner(weekStart) {
   banner.hidden = false;
 }
 
+function taskRowHtml(t) {
+  return `
+    <span class="check" aria-hidden="true"><svg><use href="#i-check"/></svg></span>
+    <span class="task-info">
+      <span class="task-title-line">
+        <span class="task-name">${escapeHtml(t.taskName)}</span>
+        ${t.carriedOver ? '<span class="carried-badge" title="No se completó a tiempo la semana pasada">Atrasada</span>' : ''}
+      </span>
+      <span class="task-freq">${t.status === 'done' ? 'Hecha el ' + formatDateTime(t.completedAt) : escapeHtml(t.frequencyLabel || '')}</span>
+      ${t.taskDescription ? `<span class="task-desc">${escapeHtml(t.taskDescription)}</span>` : ''}
+    </span>`;
+}
+
 function renderMyColumn({ user, tasks }) {
   const done = tasks.filter(t => t.status === 'done').length;
-  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
-  const col = document.createElement('div');
+  const col = document.createElement('section');
   col.className = 'person-column me';
+  col.setAttribute('style', personStyle(user));
+  col.setAttribute('aria-label', 'Tus tareas');
   col.innerHTML = `
     <div class="person-header">
-      <h3>${avatarHtml(user, '')}${user.name}</h3>
-    </div>
-    <div class="progress-pct">${pct}% completado</div>
-    <div class="progress-bar"><div class="progress-fill" style="width:${pct}%; background:${colorFor(user.name)}"></div></div>
-    <div class="progress-count">${done} de ${tasks.length} tareas</div>
-    <div class="task-list"></div>
-  `;
+      <h2>Tus tareas</h2>
+      <span class="my-progress" title="${done} de ${tasks.length} tareas hechas"><span class="my-pct"><span class="my-pct-num">0</span>%</span><span class="my-pct-label">completado</span></span>
+    </div>`;
   const list = document.createElement('div');
   list.className = 'task-list';
   if (tasks.length === 0) {
-    list.innerHTML = '<div class="empty-state">No tenés tareas asignadas esta semana. 🎉</div>';
+    list.innerHTML = '<div class="empty-state">No tenés tareas asignadas esta semana.</div>';
   }
-  tasks.forEach(t => {
+  const sorted = [...tasks].sort((a, b) => (a.status === 'done') - (b.status === 'done'));
+  sorted.forEach(t => {
     const row = document.createElement('div');
-    row.className = 'task-row' + (t.status === 'done' ? ' done' : '');
-    row.innerHTML = `
-      <div class="check">${t.status === 'done' ? '✓' : ''}</div>
-      <div class="task-info">
-        <span class="task-name">${t.taskName}</span>
-        ${t.carriedOver ? '<span class="carried-badge" title="No se completó a tiempo la semana pasada">Atrasada</span>' : ''}
-        ${t.status === 'done' ? `<span class="task-completed-at">${formatDateTime(t.completedAt)}</span>` : ''}
-        <div class="task-freq">${t.frequencyLabel}</div>
-      </div>
-      ${t.status !== 'done' ? '<button class="swap-btn" title="Proponer intercambio">🔁</button>' : ''}
-    `;
-
-    if (t.taskDescription) {
-      const nameEl = row.querySelector('.task-name');
-      attachHoverTooltip(nameEl, row.querySelector('.task-info'), 'desc-tooltip', () => t.taskDescription);
-    }
-
-    if (t.status !== 'done') {
+    const isDone = t.status === 'done';
+    row.className = 'task-row' + (isDone ? ' done' : '');
+    row.innerHTML = taskRowHtml(t) + (isDone ? '<span></span>' : `<button class="icon-btn swap-btn" title="Proponer intercambio" aria-label="Proponer intercambio de ${escapeHtml(t.taskName)}"><svg><use href="#i-swap"/></svg></button>`);
+    if (!isDone) {
+      row.tabIndex = 0;
+      row.setAttribute('role', 'button');
+      row.setAttribute('aria-label', `Marcar ${t.taskName} como hecha`);
       row.addEventListener('click', () => openConfirmModal(t));
+      row.addEventListener('keydown', e => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target === row) { e.preventDefault(); openConfirmModal(t); }
+      });
     }
     const swapBtn = row.querySelector('.swap-btn');
     if (swapBtn) swapBtn.addEventListener('click', e => { e.stopPropagation(); openSwapModal(t); });
     list.appendChild(row);
   });
-  col.querySelector('.task-list').replaceWith(list);
+  col.appendChild(list);
+  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+  const numEl = col.querySelector('.my-pct-num');
+  const prev = Motion.value('my:pct');
+  numEl.textContent = String(Math.round(prev || 0));
+  Motion.count(numEl, 'my:pct', pct, { dur: 900, delay: typeof prev === 'number' ? 0 : 500 });
   return col;
 }
 
 function renderPartnerColumn({ user, tasks }) {
   const done = tasks.filter(t => t.status === 'done').length;
-  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
-  const col = document.createElement('div');
+  const col = document.createElement('section');
   col.className = 'person-column partner';
+  col.setAttribute('style', personStyle(user));
   col.innerHTML = `
-    <div class="person-header">
-      <h3>${avatarHtml(user, '')}${user.name}</h3>
-    </div>
-    <div class="progress-pct">${pct}% completado</div>
-    <div class="progress-bar partner-progress"><div class="progress-fill" style="width:${pct}%; background:${colorFor(user.name)}"></div></div>
-    <button class="partner-toggle-btn">Ver tareas de ${user.name}</button>
+    <button class="partner-toggle-btn" aria-expanded="false">
+      <span style="display:flex;align-items:center;gap:10px">${avatarHtml(user, 'small')}Tareas de ${escapeHtml(user.name)}</span>
+      <span style="display:flex;align-items:center;gap:8px"><span class="pm-count">${done} de ${tasks.length}</span><svg><use href="#i-right"/></svg></span>
+    </button>
     <div class="partner-task-list" hidden></div>
   `;
-
-  const bar = col.querySelector('.partner-progress');
-  attachHoverTooltip(bar, bar, 'partner-tooltip', () => {
-    const completed = tasks.filter(t => t.status === 'done');
-    return `
-      <h4>Tareas que ${user.name} ya completó</h4>
-      ${completed.length === 0
-        ? '<div class="tt-empty">Todavía no completó ninguna esta semana.</div>'
-        : `<ul>${completed.map(t => `<li><strong>${t.taskName}</strong><br>${formatDateTime(t.completedAt)}</li>`).join('')}</ul>`}
-    `;
-  });
-
   const toggleBtn = col.querySelector('.partner-toggle-btn');
   const listBox = col.querySelector('.partner-task-list');
-  let expanded = false;
   toggleBtn.addEventListener('click', () => {
-    expanded = !expanded;
+    const expanded = toggleBtn.getAttribute('aria-expanded') !== 'true';
+    toggleBtn.setAttribute('aria-expanded', String(expanded));
     listBox.hidden = !expanded;
-    toggleBtn.textContent = expanded ? `Ocultar tareas de ${user.name}` : `Ver tareas de ${user.name}`;
     if (expanded && listBox.innerHTML === '') {
       listBox.innerHTML = tasks.length === 0
         ? '<div class="empty-state">No tiene tareas asignadas esta semana.</div>'
         : tasks.map(t => `
           <div class="partner-task-row ${t.status === 'done' ? 'done' : ''}">
-            <span class="ptr-name">${t.taskName} <span class="muted">(${t.frequencyLabel})</span>${t.carriedOver ? '<span class="carried-badge">Atrasada</span>' : ''}</span>
-            <span class="ptr-status">${t.status === 'done' ? '✓ ' + formatDateTime(t.completedAt) : 'Pendiente'}</span>
+            <span class="ptr-name">${escapeHtml(t.taskName)} ${t.carriedOver ? '<span class="carried-badge">Atrasada</span>' : ''}</span>
+            <span class="ptr-status">${t.status === 'done' ? 'Hecha ' + formatDateTime(t.completedAt) : 'Pendiente'}</span>
           </div>
         `).join('');
     }
   });
-
   return col;
 }
 
@@ -745,10 +1049,11 @@ document.getElementById('confirm-yes').addEventListener('click', async () => {
   try {
     await api(`/assignments/${task.id}/complete`, { method: 'POST' });
     await loadDashboard();
+    UI.toast(task.taskName + ': hecha.');
     await loadNotifications();
     checkCelebration();
   } catch (err) {
-    alert(err.message);
+    UI.toast(err.message, 'error');
   }
 });
 
@@ -770,7 +1075,7 @@ document.getElementById('celebration-close').addEventListener('click', () => {
 
 function launchConfetti() {
   const layer = document.getElementById('confetti-layer');
-  const colors = ['#c1652f', '#6f8f6a', '#7a6bb5', '#c14b4b', '#3f7a9e', '#e0a458'];
+  const colors = ['#2447C8', '#F26B1D', '#14204A', '#FFB27A', '#8FA6F0'];
   for (let i = 0; i < 70; i++) {
     const piece = document.createElement('div');
     piece.className = 'confetti-piece';
@@ -798,11 +1103,11 @@ function openSwapModal(myTaskPreselect) {
   const partnerPending = partnerEntry ? partnerEntry.tasks.filter(t => t.status !== 'done') : [];
 
   if (myPending.length === 0) {
-    alert('No te quedan tareas pendientes para ofrecer.');
+    UI.toast('No te quedan tareas pendientes para ofrecer.', 'error');
     return;
   }
   if (!partnerEntry || partnerPending.length === 0) {
-    alert('Tu pareja no tiene tareas pendientes esta semana para intercambiar.');
+    UI.toast('Tu pareja no tiene tareas pendientes esta semana para intercambiar.', 'error');
     return;
   }
 
@@ -874,19 +1179,19 @@ async function loadTasks() {
 
   const tbody = document.getElementById('tasks-tbody');
   tbody.innerHTML = tasks.map(t => `
-    <tr>
+    <tr class="${t.active ? '' : 'is-inactive'}">
       <td>
-        ${t.name}${pinnedBadgeHtml(t)}
+        <span class="tt-name">${escapeHtml(t.name)}</span>${pinnedBadgeHtml(t)}
         ${t.description ? `<div class="task-desc-preview">${t.description}</div>` : ''}
       </td>
       <td>${t.frequencyLabel} <span class="muted">(${t.frequencyDays} días)</span></td>
-      <td><span class="badge ${t.active ? '' : 'inactive'}">${t.active ? 'Activa' : 'Inactiva'}</span></td>
+      <td><span class="badge ${t.active ? 'is-on' : 'inactive'}">${t.active ? 'Activa' : 'Inactiva'}</span></td>
       <td>
         <div class="row-actions">
           <button class="btn ghost small edit-task" data-id="${t.id}">Editar</button>
           <button class="btn ghost small pin-task" data-id="${t.id}" data-name="${t.name}">Fijar</button>
           <button class="btn ghost small toggle-task" data-id="${t.id}">${t.active ? 'Desactivar' : 'Activar'}</button>
-          <button class="btn danger small delete-task" data-id="${t.id}" data-name="${t.name}">Eliminar</button>
+          <button class="btn ghost small danger-text delete-task" data-id="${t.id}" data-name="${t.name}">Eliminar</button>
         </div>
       </td>
     </tr>
@@ -1096,9 +1401,8 @@ document.getElementById('pin-task-remove').addEventListener('click', async () =>
 
 // ---------------- Perfil (página) ----------------
 
-document.getElementById('btn-profile').addEventListener('click', () => {
-  showPage('profile', null);
-});
+document.getElementById('btn-profile').addEventListener('click', () => showPage('profile', null));
+document.getElementById('btn-profile-mobile').addEventListener('click', () => showPage('profile', null));
 document.getElementById('profile-back').addEventListener('click', () => showPage(state.lastActiveNav, state.lastActiveNav));
 
 // Clic en cualquier avatar con foto abre el modal (delegación).
@@ -1135,6 +1439,7 @@ document.getElementById('avatar-file-input').addEventListener('change', async e 
     state.me.user = user;
     setAvatarEl('profile-page-avatar', user, 'large');
     setAvatarEl('profile-avatar', user, 'small');
+    setAvatarEl('profile-avatar-mobile', user, 'small');
     statusEl.hidden = true;
     await loadDashboard();
   } catch (err) {
@@ -1191,6 +1496,7 @@ document.getElementById('email-save').addEventListener('click', async () => {
   const { user } = await api('/me/recovery-email', { method: 'PUT', body: JSON.stringify({ email: document.getElementById('recovery-email').value }) });
   state.me.user = user;
   okEl.textContent = 'Email guardado.';
+  UI.toast('Email de recuperación guardado.');
 });
 
 // ---------------- History ----------------
@@ -1205,186 +1511,351 @@ async function loadHistoryWeeks() {
   }
   select.innerHTML = weeks.map(w => `<option value="${w}">Semana del ${new Date(w + 'T00:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })}</option>`).join('');
   select.onchange = () => loadHistoryWeek(select.value);
-  await loadHistoryWeek(weeks[0]);
+  await loadHistoryWeek(weeks[0], true);
 }
 
-async function loadHistoryWeek(weekStart) {
+// The per-person summary nodes persist while switching weeks, so the meters
+// glide from the previous week's value to the new one.
+const historyMeters = new Map();
+
+async function loadHistoryWeek(weekStart, intro) {
   const { byUser, swaps } = await api('/history?weekStart=' + weekStart);
   const content = document.getElementById('history-content');
+  let summary = document.getElementById('history-summary');
+  let detail = document.getElementById('history-detail');
+  if (!summary) {
+    content.innerHTML = '<div id="history-summary" class="history-summary"></div><div id="history-detail"></div>';
+    summary = document.getElementById('history-summary');
+    detail = document.getElementById('history-detail');
+    historyMeters.clear();
+  }
+  if (intro) Motion.reset('hist:');
 
   const statusLabel = t => {
     if (t.status === 'done') return t.manualEntry ? 'Hecha (registro manual)' : 'Hecha';
-    if (t.status === 'carried') return 'No completada (se trasladó)';
+    if (t.status === 'carried') return 'No se hizo, pasó a la semana siguiente';
     return 'Pendiente';
   };
+  const shortStatus = t => (t.status === 'done' ? 'Hecha' : t.status === 'carried' ? 'Trasladada' : 'Pendiente');
 
-  const columnsHtml = Object.values(byUser).map(({ user, tasks }) => `
-    <div class="history-person-card">
-      <h3>${avatarHtml(user, '')} ${user.name}</h3>
+  const people = Object.values(byUser);
+  people.forEach(({ user, tasks }, i) => {
+    let m = historyMeters.get(user.id);
+    if (!m) {
+      const el = document.createElement('section');
+      el.className = 'history-person-card';
+      el.setAttribute('style', personStyle(user));
+      el.innerHTML = `
+        <div class="person-header"><h2>${avatarHtml(user, 'small')}${escapeHtml(user.name)}</h2></div>
+        <div class="hp-meter">
+          <span class="hp-rate"><span class="hp-num">0</span>%</span><span class="hp-rate-label"></span>
+          <div class="hp-bar"><div class="bar-fill"></div></div>
+        </div>`;
+      summary.appendChild(el);
+      m = { el, num: el.querySelector('.hp-num'), label: el.querySelector('.hp-rate-label'), fill: el.querySelector('.bar-fill') };
+      historyMeters.set(user.id, m);
+    }
+    const real = tasks.filter(t => ['done', 'pending', 'carried'].includes(t.status));
+    const done = real.filter(t => t.status === 'done').length;
+    const rate = real.length ? done / real.length : 0;
+    m.label.textContent = real.length ? `${done} de ${real.length} tareas` : 'sin tareas';
+    Motion.count(m.num, 'hist:num:' + user.id, rate * 100, { delay: intro ? 150 + i * 120 : 0 });
+    Motion.to('hist:bar:' + user.id, rate, { dur: 800, delay: intro ? 150 + i * 120 : 0, onUpdate: v => { m.fill.style.transform = `scaleX(${v})`; } });
+  });
+
+  const columnsHtml = people.map(({ user, tasks }) => `
+    <section class="history-person-card" style="${personStyle(user)}">
+      <div class="person-header"><h2>Tareas de ${escapeHtml(user.name)}</h2></div>
       ${tasks.length === 0 ? '<div class="empty-state">Sin tareas esa semana.</div>' : tasks.map(t => `
         <div class="history-task-row">
           <div>
-            <div>${t.taskName} <span class="muted">(${t.frequencyLabel})</span>
+            <div class="ht-name">${escapeHtml(t.taskName)}
               ${t.carriedOver ? '<span class="carried-badge">Atrasada</span>' : ''}
               ${t.manualEntry ? '<span class="manual-badge">Manual</span>' : ''}
             </div>
-            ${t.status === 'done' ? `<div class="ht-when">Completada: ${formatDateTime(t.completedAt)}</div>` : '<div class="ht-when">' + statusLabel(t) + '</div>'}
+            <div class="ht-when">${t.status === 'done' ? 'Hecha el ' + formatDateTime(t.completedAt) : statusLabel(t)}</div>
           </div>
-          <span class="badge status-${t.status}">${statusLabel(t)}</span>
+          <span class="badge status-${t.status}">${shortStatus(t)}</span>
         </div>
       `).join('')}
-    </div>
+    </section>
   `).join('');
 
   const swapsHtml = swaps.length === 0
-    ? '<div class="empty-state">No hubo intercambios esa semana.</div>'
+    ? '<p class="hint">No hubo intercambios esa semana.</p>'
     : swaps.map(s => `
       <div class="swap-history-item">
         <div class="sh-top">
-          <span>"${s.fromTaskName}" ⇄ "${s.toTaskName}"</span>
+          <span>${escapeHtml(s.fromTaskName)} ⇄ ${escapeHtml(s.toTaskName)}</span>
           <span class="badge status-${s.status}">${s.status === 'pending' ? 'Pendiente' : s.status === 'accepted' ? 'Aceptado' : 'Rechazado'}</span>
         </div>
-        <div class="muted">${formatDateTime(s.createdAt)}</div>
-        ${s.requestMessage ? `<div class="sh-msg">Pedido: "${s.requestMessage}"</div>` : ''}
-        ${s.responseMessage ? `<div class="sh-msg">Respuesta: "${s.responseMessage}"</div>` : ''}
+        <div class="hint">${formatDateTime(s.createdAt)}</div>
+        ${s.requestMessage ? `<div class="sh-msg">Pedido: “${escapeHtml(s.requestMessage)}”</div>` : ''}
+        ${s.responseMessage ? `<div class="sh-msg">Respuesta: “${escapeHtml(s.responseMessage)}”</div>` : ''}
       </div>
     `).join('');
 
-  content.innerHTML = `
+  detail.innerHTML = `
     <div class="history-columns">${columnsHtml}</div>
-    <h3>Intercambios de la semana</h3>
+    <h2 class="section-title">Intercambios de la semana</h2>
     ${swapsHtml}
   `;
 }
 
-// ---------------- Estadísticas (pie charts SVG hechos a mano) ----------------
+// ---------------- Estadísticas ----------------
+//
+// Computed in the browser from /api/weeks + /api/history so the period can be
+// filtered without touching the backend. Same rules as db/stats.js: only
+// closed weeks (weekStart < current week); "not completed" = pending or
+// carried. Chart nodes are built once and keyed; changing the period tweens
+// every value from where it is to where it should be.
 
-// Dibuja un pie chart SVG con tooltip on-hover, dentro de containerEl.
-// slices: [{ label, value, color }]
-function renderPieChart(containerEl, slices, opts = {}) {
-  const total = slices.reduce((s, x) => s + x.value, 0);
-  const size = opts.size || 180;
-  const r = size / 2;
-  const cx = r, cy = r;
+const statsState = { period: '12', histories: new Map(), closedWeeks: [], built: false };
 
-  const wrap = document.createElement('div');
-  wrap.className = 'pie-wrap';
-
-  if (total === 0) {
-    wrap.innerHTML = '<div class="stats-empty">Todavía no hay datos suficientes.</div>';
-    containerEl.appendChild(wrap);
-    return;
-  }
-
-  const svgNS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(svgNS, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
-  svg.setAttribute('width', size);
-  svg.setAttribute('height', size);
-  svg.classList.add('pie-svg');
-
-  let angle = -90; // empieza arriba
-  const tooltip = document.createElement('div');
-  tooltip.className = 'chart-tooltip';
-  tooltip.style.display = 'none';
-  document.body.appendChild(tooltip);
-
-  slices.forEach((slice, i) => {
-    const pct = slice.value / total;
-    const sweep = pct * 360;
-    const startRad = (Math.PI / 180) * angle;
-    const endRad = (Math.PI / 180) * (angle + sweep);
-    const x1 = cx + r * Math.cos(startRad);
-    const y1 = cy + r * Math.sin(startRad);
-    const x2 = cx + r * Math.cos(endRad);
-    const y2 = cy + r * Math.sin(endRad);
-    const largeArc = sweep > 180 ? 1 : 0;
-
-    let d;
-    if (slices.length === 1) {
-      // círculo completo
-      d = `M ${cx} ${cy - r} A ${r} ${r} 0 1 1 ${cx - 0.001} ${cy - r} Z`;
-    } else {
-      d = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
-    }
-
-    const path = document.createElementNS(svgNS, 'path');
-    path.setAttribute('d', d);
-    path.setAttribute('fill', slice.color || CHART_COLORS[i % CHART_COLORS.length]);
-    path.addEventListener('mousemove', e => {
-      tooltip.style.display = 'block';
-      tooltip.style.left = (e.clientX + 14) + 'px';
-      tooltip.style.top = (e.clientY + 14) + 'px';
-      tooltip.textContent = `${slice.label}: ${slice.value} (${Math.round(pct * 100)}%)`;
-    });
-    path.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
-    svg.appendChild(path);
-
-    angle += sweep;
+function setStatsPeriodUI() {
+  document.querySelectorAll('#stats-period [data-period]').forEach(b => {
+    b.setAttribute('aria-checked', String(b.dataset.period === statsState.period));
+    b.tabIndex = b.dataset.period === statsState.period ? 0 : -1;
   });
-
-  const legend = document.createElement('div');
-  legend.className = 'pie-legend';
-  legend.innerHTML = slices.map((s, i) => `
-    <div class="pie-legend-item">
-      <span class="pie-legend-swatch" style="background:${s.color || CHART_COLORS[i % CHART_COLORS.length]}"></span>
-      <span class="pie-legend-label">${s.label}</span>
-      <span class="pie-legend-value">${s.value} (${Math.round((s.value / total) * 100)}%)</span>
-    </div>
-  `).join('');
-
-  wrap.appendChild(svg);
-  wrap.appendChild(legend);
-  containerEl.appendChild(wrap);
 }
 
-async function loadStats() {
-  const stats = await api('/stats');
-  const content = document.getElementById('stats-content');
-  content.innerHTML = '';
+document.getElementById('stats-period').addEventListener('click', e => {
+  const b = e.target.closest('[data-period]');
+  if (!b || b.dataset.period === statsState.period) return;
+  statsState.period = b.dataset.period;
+  setStatsPeriodUI();
+  renderStats(false);
+});
+document.getElementById('stats-period').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const btns = [...document.querySelectorAll('#stats-period [data-period]')];
+  const i = btns.findIndex(b => b.dataset.period === statsState.period);
+  const next = btns[(i + (e.key === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length];
+  next.click();
+  next.focus();
+});
 
-  if (stats.finishedWeeksCount === 0) {
-    content.innerHTML = '<div class="stats-empty">Todavía no hay semanas cerradas para calcular estadísticas. Volvé cuando termine la primera semana completa.</div>';
+async function loadStats() {
+  setStatsPeriodUI();
+  const content = document.getElementById('stats-content');
+  const current = state.currentWeekStart || thisWeekStart();
+  const { weeks } = await api('/weeks');
+  const closed = weeks.filter(w => w < current).sort();
+  statsState.closedWeeks = closed;
+  if (closed.length === 0) {
+    statsState.built = false;
+    content.innerHTML = '<div class="stats-empty">Todavía no hay semanas cerradas. Las estadísticas aparecen cuando termine la primera semana.</div>';
     return;
   }
+  const missing = closed.filter(w => !statsState.histories.has(w));
+  const results = await Promise.all(missing.map(w => api('/history?weekStart=' + w).catch(() => null)));
+  missing.forEach((w, i) => { if (results[i]) statsState.histories.set(w, results[i]); });
+  renderStats(true);
+}
 
-  const grid = document.createElement('div');
-  grid.className = 'stats-grid';
-  content.appendChild(grid);
+function computeClientStats(weeks) {
+  const members = state.me.members;
+  const perUser = new Map(members.map(m => [m.id, { user: m, perfect: 0, done: 0, total: 0 }]));
+  const tasks = new Map();
+  const perWeek = [];
+  let completed = 0, notCompleted = 0;
 
-  // 1) Cumplimiento general
-  const card1 = document.createElement('div');
-  card1.className = 'stat-card';
-  card1.innerHTML = `<h3>Cumplimiento general</h3><div class="stat-subtitle">De todas las tareas asignadas en semanas ya cerradas (${stats.finishedWeeksCount} semanas)</div>`;
-  grid.appendChild(card1);
-  renderPieChart(card1, [
-    { label: 'Completadas a tiempo', value: stats.overallCompletion.completed, color: '#6f8f6a' },
-    { label: 'No completadas', value: stats.overallCompletion.notCompleted, color: '#c14b4b' }
-  ]);
+  weeks.forEach(w => {
+    const h = statsState.histories.get(w);
+    if (!h) return;
+    const week = { week: w, done: 0, total: 0, byUser: {} };
+    Object.values(h.byUser).forEach(({ user, tasks: list }) => {
+      const real = list.filter(t => ['done', 'pending', 'carried'].includes(t.status));
+      const d = real.filter(t => t.status === 'done').length;
+      week.byUser[user.id] = d;
+      week.done += d;
+      week.total += real.length;
+      completed += d;
+      notCompleted += real.length - d;
+      const pu = perUser.get(user.id);
+      if (pu) {
+        pu.done += d;
+        pu.total += real.length;
+        if (real.length > 0 && d === real.length) pu.perfect += 1;
+      }
+      real.forEach(t => {
+        const key = t.taskName || '(tarea eliminada)';
+        if (!tasks.has(key)) tasks.set(key, { name: key, completed: 0, total: 0 });
+        const b = tasks.get(key);
+        b.total += 1;
+        if (t.status === 'done') b.completed += 1;
+      });
+    });
+    perWeek.push(week);
+  });
 
-  // 2) Versus
-  const card2 = document.createElement('div');
-  card2.className = 'stat-card';
-  card2.innerHTML = `<h3>Versus</h3><div class="stat-subtitle">Semanas en que cada uno completó el 100% de lo suyo</div>`;
-  grid.appendChild(card2);
-  renderPieChart(card2, stats.versus.map((v, i) => ({ label: v.name, value: v.perfectWeeks, color: CHART_COLORS[i % CHART_COLORS.length] })));
+  const taskList = [...tasks.values()].filter(t => t.total > 0).map(t => ({ ...t, rate: t.completed / t.total }));
+  const best = [...taskList].sort((a, b) => b.rate - a.rate || b.total - a.total).slice(0, 5);
+  const worst = [...taskList].sort((a, b) => a.rate - b.rate || b.total - a.total).slice(0, 5);
+  return { completed, notCompleted, perUser: [...perUser.values()], perWeek, best, worst, weeks: perWeek.length };
+}
 
-  // 3) Tareas más cumplidas / menos cumplidas
-  const reliable = stats.taskReliability.filter(t => t.total > 0);
-  const top5 = reliable.slice(0, 5);
-  const bottom5 = [...reliable].reverse().slice(0, 5);
+function buildStatsSkeleton() {
+  const content = document.getElementById('stats-content');
+  const members = state.me.members;
+  content.innerHTML = `
+    <div class="stats-grid">
+      <section class="stat-card">
+        <h3>Cumplimiento general</h3>
+        <p class="stat-subtitle" id="st-sub-overall"></p>
+        <div class="donut-wrap">
+          <div class="donut">
+            <svg viewBox="0 0 180 180" aria-hidden="true">
+              <circle cx="90" cy="90" r="74" fill="none" stroke="${PERSON_SOFT[0]}" stroke-width="18" pathLength="100"/>
+              <circle id="st-donut" cx="90" cy="90" r="74" fill="none" stroke="var(--moss)" stroke-width="18" pathLength="100" stroke-linecap="round" stroke-dasharray="0 100"/>
+            </svg>
+            <div class="donut-center"><span class="donut-num"><span id="st-pct">0</span>%</span><span class="donut-cap">a tiempo</span></div>
+          </div>
+          <div class="legend">
+            <div class="legend-item"><span class="legend-swatch" style="background:var(--moss)"></span>Hechas a tiempo<span class="legend-value" id="st-done">0</span></div>
+            <div class="legend-item"><span class="legend-swatch" style="background:${PERSON_SOFT[0]};box-shadow:inset 0 0 0 1px var(--line-strong)"></span>Sin hacer<span class="legend-value" id="st-notdone">0</span></div>
+          </div>
+        </div>
+      </section>
+      <section class="stat-card">
+        <h3>Versus</h3>
+        <p class="stat-subtitle">Semanas en que cada uno hizo el 100% de lo suyo.</p>
+        <div class="duel">
+          ${members.map(m => `
+            <div class="duel-row" style="${personStyle(m)}">
+              <div class="duel-head">${avatarHtml(m, 'small')}<span class="duel-name">${escapeHtml(m.name)}</span><span class="duel-val"><span id="st-perfect-${m.id}">0</span><small id="st-perfect-of-${m.id}"></small></span></div>
+              <div class="bar-track"><div class="bar-fill" id="st-perfect-bar-${m.id}"></div></div>
+              <p class="hint"><span id="st-rate-${m.id}">0</span>% de sus tareas, a tiempo</p>
+            </div>`).join('')}
+        </div>
+      </section>
+      <section class="stat-card wide">
+        <h3>Semana a semana</h3>
+        <p class="stat-subtitle">Porcentaje de tareas hechas a tiempo, y quién las hizo.</p>
+        <div class="trend" id="st-trend" role="list"></div>
+        <div class="trend-legend">${members.slice(0, 2).map(m => `<span class="legend-item"><span class="legend-swatch" style="background:${colorFor(m.id)}"></span>${escapeHtml(m.name)}</span>`).join('')}</div>
+      </section>
+      <section class="stat-card">
+        <h3>Las que siempre se hacen</h3>
+        <p class="stat-subtitle">Tareas con mejor cumplimiento.</p>
+        <div class="rank" id="st-best"></div>
+      </section>
+      <section class="stat-card">
+        <h3>Las que más cuestan</h3>
+        <p class="stat-subtitle">Tareas que más veces quedaron sin hacer.</p>
+        <div class="rank" id="st-worst"></div>
+      </section>
+    </div>`;
+  statsState.built = true;
+  statsState.trendCols = new Map();
+  statsState.rankRows = { best: new Map(), worst: new Map() };
+}
 
-  const card3 = document.createElement('div');
-  card3.className = 'stat-card';
-  card3.innerHTML = `<h3>Tareas más cumplidas</h3><div class="stat-subtitle">% de veces que se completaron cuando tocaba (top 5)</div>`;
-  grid.appendChild(card3);
-  renderPieChart(card3, top5.map((t, i) => ({ label: t.taskName, value: t.completed, color: CHART_COLORS[i % CHART_COLORS.length] })));
+function renderStats(intro) {
+  if (!statsState.built || !document.getElementById('st-donut')) buildStatsSkeleton();
+  if (intro) Motion.reset('st:');
+  const weeks = statsState.period === 'all' ? statsState.closedWeeks : statsState.closedWeeks.slice(-Number(statsState.period));
+  const s = computeClientStats(weeks);
+  const total = s.completed + s.notCompleted;
+  const pct = total ? (s.completed / total) * 100 : 0;
+  const d0 = intro ? 200 : 0;
 
-  const card4 = document.createElement('div');
-  card4.className = 'stat-card';
-  card4.innerHTML = `<h3>Tareas menos cumplidas</h3><div class="stat-subtitle">Más veces quedaron sin completar a tiempo (top 5)</div>`;
-  grid.appendChild(card4);
-  renderPieChart(card4, bottom5.map((t, i) => ({ label: t.taskName, value: t.total - t.completed, color: CHART_COLORS[(i + 3) % CHART_COLORS.length] })));
+  document.getElementById('st-sub-overall').textContent = `${total} tareas asignadas en ${s.weeks} ${s.weeks === 1 ? 'semana cerrada' : 'semanas cerradas'}.`;
+  const donut = document.getElementById('st-donut');
+  Motion.to('st:donut', pct, { dur: 1100, delay: d0, ease: Motion.ease.inOut, onUpdate: v => donut.setAttribute('stroke-dasharray', `${Math.max(0, v - 0.01)} 100`) });
+  Motion.count(document.getElementById('st-pct'), 'st:pct', pct, { dur: 1100, delay: d0 });
+  Motion.count(document.getElementById('st-done'), 'st:done', s.completed, { delay: d0 });
+  Motion.count(document.getElementById('st-notdone'), 'st:notdone', s.notCompleted, { delay: d0 });
+
+  s.perUser.forEach((u, i) => {
+    const id = u.user.id;
+    const bar = document.getElementById('st-perfect-bar-' + id);
+    if (!bar) return;
+    document.getElementById('st-perfect-of-' + id).textContent = ` de ${s.weeks}`;
+    Motion.count(document.getElementById('st-perfect-' + id), 'st:perfect:' + id, u.perfect, { delay: d0 + i * 120 });
+    Motion.count(document.getElementById('st-rate-' + id), 'st:rate:' + id, u.total ? (u.done / u.total) * 100 : 0, { delay: d0 + i * 120 });
+    Motion.to('st:pbar:' + id, s.weeks ? u.perfect / s.weeks : 0, { dur: 900, delay: d0 + i * 120, onUpdate: v => { bar.style.transform = `scaleX(${v})`; } });
+  });
+
+  renderTrend(s, intro);
+  renderRank('best', s.best, 'is-high', intro);
+  renderRank('worst', s.worst, 'is-low', intro, true);
+}
+
+function shortWeek(w) {
+  const [, m, d] = w.split('-').map(Number);
+  return `${d}/${m}`;
+}
+
+function renderTrend(s, intro) {
+  const box = document.getElementById('st-trend');
+  const cols = statsState.trendCols;
+  const [a, b] = state.me.members;
+  const seen = new Set();
+  s.perWeek.forEach((w, i) => {
+    seen.add(w.week);
+    let col = cols.get(w.week);
+    if (!col) {
+      const el = document.createElement('div');
+      el.className = 'trend-col';
+      el.setAttribute('role', 'listitem');
+      el.innerHTML = `<div class="trend-bar-wrap"><div class="trend-bar"></div></div><span class="trend-label">${shortWeek(w.week)}</span>`;
+      col = { el, bar: el.querySelector('.trend-bar') };
+      cols.set(w.week, col);
+    }
+    box.appendChild(col.el); // keeps chronological order
+    const rate = w.total ? w.done / w.total : 0;
+    const aDone = a ? (w.byUser[a.id] || 0) : 0;
+    col.bar.style.setProperty('--split', (w.done ? (aDone / w.done) * 100 : 50) + '%');
+    const label = `Semana del ${shortWeek(w.week)}: ${Math.round(rate * 100)}% (${w.done} de ${w.total})` + (a && b ? `. ${a.name} ${aDone}, ${b.name} ${w.byUser[b.id] || 0}` : '');
+    col.el.title = label;
+    col.el.setAttribute('aria-label', label);
+    Motion.to('st:trend:' + w.week, rate, { from: col.isNew === false ? undefined : 0, dur: 800, delay: intro ? 300 + i * 40 : (col.isNew === false ? 0 : 120), onUpdate: v => { col.bar.style.transform = `scaleY(${v})`; } });
+    col.isNew = false;
+  });
+  cols.forEach((col, week) => {
+    if (seen.has(week)) return;
+    cols.delete(week);
+    Motion.to('st:trend:' + week, 0, { dur: 300, onUpdate: v => { col.bar.style.transform = `scaleY(${v})`; } }).then(() => { col.el.remove(); Motion.reset('st:trend:' + week); });
+  });
+  // Narrow screens: show every other label when there are many weeks.
+  box.classList.toggle('dense', s.perWeek.length > 8);
+}
+
+function renderRank(kind, list, cls, intro, inverse) {
+  const box = document.getElementById('st-' + kind);
+  const rows = statsState.rankRows[kind];
+  if (list.length === 0) {
+    rows.clear();
+    box.innerHTML = '<p class="hint">Sin datos en este período.</p>';
+    return;
+  }
+  const empty = box.querySelector('.hint');
+  if (empty) empty.remove();
+  const seen = new Set();
+  list.forEach((t, i) => {
+    seen.add(t.name);
+    let row = rows.get(t.name);
+    if (!row) {
+      const el = document.createElement('div');
+      el.className = 'rank-row ' + cls;
+      el.innerHTML = `<span class="rank-name"></span><span class="rank-val"></span><div class="bar-track"><div class="bar-fill"></div></div>`;
+      el.querySelector('.rank-name').textContent = t.name;
+      row = { el, fill: el.querySelector('.bar-fill'), val: el.querySelector('.rank-val') };
+      rows.set(t.name, row);
+    }
+    box.appendChild(row.el);
+    const value = inverse ? 1 - t.rate : t.rate;
+    row.val.textContent = inverse ? `${t.total - t.completed} de ${t.total}` : `${Math.round(t.rate * 100)}%`;
+    row.el.title = `${t.name}: hecha ${t.completed} de ${t.total} veces`;
+    Motion.to(`st:rank:${kind}:${t.name}`, value, { dur: 800, delay: intro ? 400 + i * 70 : 0, onUpdate: v => { row.fill.style.transform = `scaleX(${v})`; } });
+  });
+  rows.forEach((row, name) => {
+    if (seen.has(name)) return;
+    rows.delete(name);
+    row.el.remove();
+    Motion.reset(`st:rank:${kind}:${name}`);
+  });
 }
 
 // ---------------- Tareas globales ----------------
@@ -1393,19 +1864,19 @@ async function loadGlobalTasks() {
   const { tasks } = await api('/global-tasks');
   state.globalTasks = tasks;
   const counter = document.getElementById('global-tasks-count');
-  if (counter) counter.textContent = 'Cantidad de tareas globales = ' + tasks.filter(t => t.status !== 'done').length;
+  if (counter) Motion.count(counter, 'gt:count', tasks.filter(t => t.status !== 'done').length);
   const container = document.getElementById('global-tasks-list');
   if (!container) return;
   container.innerHTML = tasks.map(t => `
     <div class="global-task-item ${t.status === 'done' ? 'done' : ''}">
       <div class="gti-body">
-        <div class="gti-name">${t.name}</div>
-        ${t.description ? '<div class="gti-desc">' + t.description + '</div>' : ''}
+        <div class="gti-name">${escapeHtml(t.name)}</div>
+        ${t.description ? '<div class="gti-desc">' + escapeHtml(t.description) + '</div>' : ''}
       </div>
       <div class="gti-actions">
-        <button class="btn ghost small toggle-gt" data-id="${t.id}">${t.status === 'done' ? 'Reabrir' : 'Hecha'}</button>
+        <button class="btn ghost small toggle-gt" data-id="${t.id}">${t.status === 'done' ? 'Reabrir' : 'Marcar hecha'}</button>
         <button class="btn ghost small edit-gt" data-id="${t.id}">Editar</button>
-        <button class="btn danger small delete-gt" data-id="${t.id}">Eliminar</button>
+        <button class="btn ghost small danger-text delete-gt" data-id="${t.id}">Eliminar</button>
       </div>
     </div>
   `).join('');
@@ -1421,7 +1892,7 @@ async function loadGlobalTasks() {
   });
   container.querySelectorAll('.delete-gt').forEach(b => {
     b.addEventListener('click', async () => {
-      if (!confirm('¿Eliminar esta tarea global?')) return;
+      if (!(await UI.confirm('Se borra de la lista y queda registrada en la actividad.', { title: '¿Eliminar esta tarea global?' }))) return;
       await api('/global-tasks/' + b.dataset.id, { method: 'DELETE' });
       await loadGlobalTasks();
     });
@@ -1445,19 +1916,13 @@ async function loadGlobalTasksHistory() {
   try {
     const { history } = await api('/global-tasks/history');
     if (history.length === 0) {
-      container.innerHTML = '<div class="empty-state" style="padding:8px 0;">Todavía no hay actividad en tareas globales.</div>';
+      container.innerHTML = '<p class="hint">Todavía no hay actividad.</p>';
       return;
     }
-    container.innerHTML = '<ul style="margin:0;padding-left:18px;">' + history.map(h => {
-    const label = { created: 'Creada', completed: 'Completada', reopened: 'Reabierta', deleted: 'Eliminada' }[h.action] || h.action;
-    let style = 'margin-bottom:6px;line-height:1.4;';
-    if (h.action === 'completed') style += 'color:darkgreen;';
-    if (h.action === 'deleted') style += 'color:darkred;';
-    const body = h.action === 'completed' || h.action === 'deleted'
-      ? `<s><strong>${h.taskName}</strong> — ${label} por ${h.userName} — ${formatDateTime(h.timestamp)}</s>`
-      : `<strong>${h.taskName}</strong> — ${label} por ${h.userName} — ${formatDateTime(h.timestamp)}`;
-    return `<li style="${style}">${body}</li>`;
-  }).join('') + '</ul>';
+    container.innerHTML = '<ul class="activity-list">' + history.map(h => {
+      const label = { created: 'creó', completed: 'completó', reopened: 'reabrió', deleted: 'eliminó' }[h.action] || h.action;
+      return `<li class="is-${h.action}">${escapeHtml(h.userName)} ${label} <strong>${escapeHtml(h.taskName)}</strong><br><span class="hint">${formatDateTime(h.timestamp)}</span></li>`;
+    }).join('') + '</ul>';
   } catch {}
 }
 
@@ -1501,18 +1966,20 @@ async function loadShoppingList() {
   const { items } = await api('/shopping-items');
   const container = document.getElementById('shopping-items-list');
   if (!container) return;
+  const countEl = document.getElementById('shopping-count');
+  if (countEl) Motion.count(countEl, 'shop:count', items.length);
   if (items.length === 0) {
-    container.innerHTML = '<div class="empty-state">No hay artículos. ¡Sumá lo que falta comprar!</div>';
+    container.innerHTML = '';
+    if (!document.getElementById('shopping-empty')) container.insertAdjacentHTML('beforebegin', '<p id="shopping-empty" class="stats-empty">No falta nada. Cuando se termine algo, sumalo acá.</p>');
     return;
   }
+  const emptyEl = document.getElementById('shopping-empty');
+  if (emptyEl) emptyEl.remove();
   container.innerHTML = items.map(i => `
-    <div class="global-task-item">
-      <div class="gti-body">
-        <div class="gti-name">${i.name}</div>
-      </div>
-      <div class="gti-actions">
-        <button class="btn danger small delete-shopping-item" data-id="${i.id}">Eliminar</button>
-      </div>
+    <div class="shop-item">
+      <span class="shop-bullet" aria-hidden="true"></span>
+      <span class="shop-name">${escapeHtml(i.name)}</span>
+      <button class="btn ghost small delete-shopping-item" data-id="${i.id}" aria-label="Ya lo compré: ${escapeHtml(i.name)}">Comprado</button>
     </div>
   `).join('');
 
@@ -1618,7 +2085,7 @@ function renderCalendarGrid() {
     const dayEvents = calendarEventsForDate(cell.date);
     const isToday = cell.date === today;
     return `
-      <div class="calendar-cell${isToday ? ' is-today' : ''}${dayEvents.length ? ' has-events' : ''}" data-date="${cell.date}">
+      <div class="calendar-cell${isToday ? ' is-today' : ''}${dayEvents.length ? ' has-events' : ''}" data-date="${cell.date}" tabindex="0" role="button" aria-label="${formatFullDate(cell.date)}${dayEvents.length ? ', ' + dayEvents.length + ' evento' + (dayEvents.length === 1 ? '' : 's') : ''}">
         <div class="cell-day">${cell.day}</div>
         ${dayEvents.slice(0, CALENDAR_MAX_PILLS).map(ev => `
           <div class="event-pill" style="background:${ev.color}" data-date="${cell.date}">
@@ -1626,12 +2093,14 @@ function renderCalendarGrid() {
           </div>
         `).join('')}
         ${dayEvents.length > CALENDAR_MAX_PILLS ? `<div class="event-pill more-pill" data-date="${cell.date}">+${dayEvents.length - CALENDAR_MAX_PILLS} más</div>` : ''}
+        ${dayEvents.length ? `<div class="cell-dots" aria-label="${dayEvents.length} evento${dayEvents.length === 1 ? '' : 's'}">${dayEvents.slice(0, 4).map(ev => `<span class="cell-dot" style="background:${ev.color}"></span>`).join('')}</div>` : ''}
       </div>
     `;
   }).join('');
 
   // Clic en celda: con eventos → day view; vacía → crear pre-llenado (RF-04/RF-10).
   gridEl.querySelectorAll('.calendar-cell[data-date]').forEach(cell => {
+    cell.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cell.click(); } });
     cell.addEventListener('click', () => {
       const date = cell.dataset.date;
       if (calendarEventsForDate(date).length > 0) openDayView(date);
@@ -1652,12 +2121,12 @@ function renderCalendarGrid() {
 function buildColorSwatches(selectedColor) {
   const wrap = document.getElementById('event-swatches');
   wrap.innerHTML = CALENDAR_COLORS.map(color => `
-    <button type="button" class="color-swatch${color === selectedColor ? ' selected' : ''}" data-color="${color}" style="background:${color}" aria-label="Color ${color}" title="${color}"></button>
+    <button type="button" role="radio" aria-checked="${color === selectedColor}" class="color-swatch${color === selectedColor ? ' selected' : ''}" data-color="${color}" style="background:${color}" aria-label="Color ${color}"></button>
   `).join('');
   wrap.querySelectorAll('.color-swatch').forEach(sw => {
     sw.addEventListener('click', () => {
       document.getElementById('event-color').value = sw.dataset.color;
-      wrap.querySelectorAll('.color-swatch').forEach(s => s.classList.toggle('selected', s === sw));
+      wrap.querySelectorAll('.color-swatch').forEach(s => { s.classList.toggle('selected', s === sw); s.setAttribute('aria-checked', String(s === sw)); });
     });
   });
 }
@@ -1766,7 +2235,7 @@ function openDayView(date) {
         </div>
         <div class="day-event-actions">
           <button class="btn ghost small edit-day-event" data-id="${ev.id}">Editar</button>
-          <button class="btn danger small delete-day-event" data-id="${ev.id}">Eliminar</button>
+          <button class="btn ghost small danger-text delete-day-event" data-id="${ev.id}">Eliminar</button>
         </div>
       </div>
     `).join('');
@@ -1829,7 +2298,7 @@ document.getElementById('delete-event-confirm').addEventListener('click', async 
     state.calendar.deletingId = null;
     await loadCalendar();
   } catch (err) {
-    alert(err.message);
+    UI.toast(err.message, 'error');
   }
 });
 
@@ -1900,21 +2369,26 @@ function renderVersusBoard() {
     .filter(c => c.targetUserId === targetId)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   // Headers de la tabla (yugo de la T). Sin pareja → nombre '—'.
-  renderVersusHead('versus-head-me', me);
-  renderVersusHead('versus-head-other', other);
+  renderVersusHead('versus-head-me', me, cardsFor(me.id).length);
+  renderVersusHead('versus-head-other', other, other ? cardsFor(other.id).length : 0);
   // Cuerpo de la T: dos columnas de tarjetas.
   renderVersusSide('versus-side-me', cardsFor(me.id));
   renderVersusSide('versus-side-other', other ? cardsFor(other.id) : []);
 }
 
 // Pinta una celda del header de la tabla: avatar + nombre.
-function renderVersusHead(headId, member) {
+function renderVersusHead(headId, member, count) {
   const head = document.getElementById(headId);
   if (!head) return;
   const name = member && member.name ? member.name : '—';
-  head.innerHTML = `
-    <span class="avatar small" style="background:${colorFor(name)}">${initials(name)}</span>
-    <h3>${escapeHtml(name)}</h3>`;
+  if (!head.querySelector('.versus-tally')) {
+    head.innerHTML = `<span class="avatar-slot"></span><h3></h3><span class="versus-tally">0</span><span class="versus-tally-label"></span>`;
+  }
+  head.querySelector('.avatar-slot').innerHTML = member ? avatarHtml(member, '') : '';
+  head.querySelector('h3').textContent = name;
+  head.querySelector('.versus-tally-label').textContent = count === 1 ? 'prueba en contra' : 'pruebas en contra';
+  head.style.color = member ? colorFor(member.id) : '';
+  Motion.count(head.querySelector('.versus-tally'), 'vs:' + headId, count || 0);
 }
 
 // Pinta las tarjetas de un lado. Sin tarjetas → queda vacío (sin copy de
@@ -1930,7 +2404,7 @@ function renderVersusSide(sideId, cards) {
     const isMine = card.creatorUserId === state.me.user.id;
     const isArmed = state.versus.armedDeleteId === card.id;
     return `
-      <article class="versus-card${isArmed ? ' armed' : ''}">
+      <article class="versus-card${isArmed ? ' armed' : ''}" style="--person:${colorFor(card.creatorUserId)}">
         <div class="versus-card-text">${escapeHtml(card.text)}</div>
         <div class="versus-card-meta">
           ${vsIsNewCard(card, Date.now()) ? '<span class="versus-new-pill">Nueva</span>' : ''}
@@ -2036,6 +2510,7 @@ async function loadNames() {
   const errEl = document.getElementById('names-error');
   try {
     const { names } = await api('/baby-names');
+    if (!state.names.length || document.getElementById('page-names').classList.contains('entering')) Motion.reset('nm:');
     state.names = names;
     if (errEl) errEl.textContent = '';
     renderNames();
@@ -2048,7 +2523,7 @@ function renderNames() {
   const listEl = document.getElementById('names-list');
   if (!listEl) return;
   if (state.names.length === 0) {
-    listEl.innerHTML = '<p class="muted">Todavía no hay nombres sugeridos.</p>';
+    listEl.innerHTML = '<p class="stats-empty">Todavía no hay nombres. Sumá el primero.</p>';
     return;
   }
   const members = state.me ? state.me.members : [];
@@ -2068,7 +2543,7 @@ function renderNames() {
         else if ([1, 2, 3, 4, 5].includes(current)) value = `<span class="names-score-value">${current}</span>`;
         return `
         <div class="names-score-row">
-          <span class="names-score-label">${escapeHtml(member.name)}</span>
+          <span class="names-score-label">${avatarHtml(member, 'small')}${escapeHtml(member.name)}</span>
           <span class="names-score-readonly">${value}</span>
         </div>`;
       }
@@ -2080,12 +2555,12 @@ function renderNames() {
       }).join('');
       return `
         <div class="names-score-row">
-          <span class="names-score-label">${escapeHtml(member.name)}</span>
+          <span class="names-score-label">${avatarHtml(member, 'small')}Tu puntaje</span>
           <div class="names-score-buttons">${buttons}</div>
         </div>`;
     }).join('');
     return `
-      <article class="names-card${vetoed ? ' vetoed' : ''}${isArmed ? ' armed' : ''}" style="--names-author-color:${colorFor(author || '—')}">
+      <article class="names-card${vetoed ? ' vetoed' : ''}${isArmed ? ' armed' : ''}" data-name-id="${item.id}" style="--person:${colorFor(myId)}">
         <div class="names-card-header">
           <span class="names-rank">#${index + 1}</span>
           <h3 class="names-card-title">${escapeHtml(item.name)}</h3>
@@ -2093,12 +2568,20 @@ function renderNames() {
         </div>
         <div class="names-card-meta">
           <span>Sugerido por ${escapeHtml(author || '—')}</span>
-          <span class="names-total">Puntaje total: ${total}</span>
+          <span class="names-total">${total} puntos</span>
         </div>
+        <div class="names-total-bar"><div class="bar-fill" data-total="${vetoed ? 0 : total / (5 * Math.max(1, members.length))}"></div></div>
         <div class="names-scores">${scoreRows}</div>
         <button type="button" class="btn ghost small names-delete${isArmed ? ' armed' : ''}" data-id="${item.id}">${isArmed ? '¿Seguro?' : 'Eliminar'}</button>
       </article>`;
   }).join('');
+  listEl.querySelectorAll('.names-card').forEach((card, i) => {
+    const fill = card.querySelector('.names-total-bar .bar-fill');
+    const key = 'nm:' + card.dataset.nameId;
+    const start = Motion.value(key);
+    if (typeof start === 'number') fill.style.transform = `scaleX(${start})`;
+    Motion.to(key, Number(fill.dataset.total), { dur: 700, delay: typeof start === 'number' ? 0 : 150 + i * 60, onUpdate: v => { fill.style.transform = `scaleX(${v})`; } });
+  });
 }
 
 function disarmNamesDelete() {
@@ -2196,4 +2679,6 @@ if (namesForm) namesForm.addEventListener('submit', async e => {
   }
 });
 
+UI.enhanceAll();
+LoginTransition.warm(document.querySelector('.login-card'));
 boot();

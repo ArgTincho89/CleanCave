@@ -2,327 +2,443 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>CleanCave</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#c1652f">
+<meta name="theme-color" content="#EEF1F7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="CleanCave">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="icon" type="image/svg+xml" href="/brand/logo-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-week" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="20 3.6" stroke-linecap="round"/><path d="M9 12.2l2.1 2.1L15.3 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="15" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4.5" cy="7" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="17" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-house" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20v-4a2 2 0 0 1 4 0v4" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2.5l2.2 11h10.6L20.5 8H7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.5" cy="19" r="1.4" fill="currentColor"/><circle cx="16.5" cy="19" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-vs" viewBox="0 0 24 24"><path d="M12 3v18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4 8l3 8 3-8M20 9.5c-.6-1-1.6-1.5-2.7-1.5-1.4 0-2.3.8-2.3 1.9 0 2.6 5.2 1.6 5.2 4.3 0 1.1-1 1.9-2.5 1.9-1.2 0-2.2-.5-2.8-1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-baby" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7.5 2.5c0 5.4-7.5 10-7.5 10z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 4.5V9H9M12 8v4.5l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V12M10 20V5M15 20v-6M20 20V9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18.5" cy="12" r="1.7" fill="currentColor"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 4 7l3 3M4 7h12a4 4 0 0 1 4 4M17 20l3-3-3-3M20 17H8a4 4 0 0 1-4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4H6.5A1.5 1.5 0 0 0 5 5.5v13A1.5 1.5 0 0 0 6.5 20H14M10 12h10M17 8.5l3.5 3.5-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-mark" viewBox="0 0 64 64">
+      <path d="M6.39 27.48A26 26 0 0 1 56.43 23.11" fill="none" stroke="var(--a, #2447C8)" stroke-width="5" stroke-linecap="round"/>
+      <path d="M57.61 36.52A26 26 0 0 1 7.57 40.89" fill="none" stroke="var(--b, #F26B1D)" stroke-width="5" stroke-linecap="round"/>
+      <path fill="var(--ink, #14204A)" fill-rule="evenodd" d="M18 46.5V31.2L32 18.6l14 12.6v15.3zM27.2 46.5v-6.3a4.8 4.8 0 0 1 9.6 0v6.3z"/>
+      <path d="M46.2 9.6 36.1 36.2" stroke="var(--mark-cut, #fff)" stroke-width="4.6" stroke-linecap="round"/>
+      <path d="M46.2 9.6 36.1 36.2" stroke="var(--a, #2447C8)" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M33.1 35 39 37.2 38.2 47.7C34.9 47.9 31.1 46.6 28.2 44.1z" fill="var(--b, #F26B1D)" stroke="var(--mark-cut, #fff)" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M33.6 38.4 31.5 44.6M35.8 39.2 34.7 46.4M37.6 39.6 37.4 46.9" stroke="#fff" stroke-width=".9" stroke-linecap="round" opacity=".7"/>
+      <path d="M21 15.5c.45 2.3 1.25 3.1 3.5 3.5-2.25.4-3.05 1.2-3.5 3.5-.45-2.3-1.25-3.1-3.5-3.5 2.25-.4 3.05-1.2 3.5-3.5z" fill="var(--b, #F26B1D)"/>
+    </symbol>
+  </defs>
+</svg>
+
 <div id="app">
 
   <!-- ===================== LOGIN ===================== -->
-  <div id="view-login" class="view centered">
-    <div class="card login-card">
-      <h1>🧹 CleanCave</h1>
-      <p class="subtitle">Repartan las tareas de la casa sin peleas.</p>
+  <div id="view-login" class="view login-view">
+    <section class="login-brand" aria-hidden="true">
+      <svg class="login-orbit" viewBox="0 0 600 600"><g transform="rotate(-90 300 300)" fill="none" stroke-width="34"><circle cx="300" cy="300" r="250" pathLength="360" stroke="#2447C8" stroke-opacity="1" stroke-dasharray="15.70 360" stroke-dashoffset="-3.50" style="--i:0"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#2447C8" stroke-opacity="1" stroke-dasharray="15.70 360" stroke-dashoffset="-20.80" style="--i:1"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#2447C8" stroke-opacity="1" stroke-dasharray="15.70 360" stroke-dashoffset="-38.10" style="--i:2"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#2447C8" stroke-opacity="1" stroke-dasharray="15.70 360" stroke-dashoffset="-55.40" style="--i:3"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#2447C8" stroke-opacity="0.22" stroke-dasharray="15.70 360" stroke-dashoffset="-72.70" style="--i:4"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#2447C8" stroke-opacity="1" stroke-dasharray="15.70 360" stroke-dashoffset="-90.00" style="--i:5"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#2447C8" stroke-opacity="1" stroke-dasharray="15.70 360" stroke-dashoffset="-107.30" style="--i:6"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#2447C8" stroke-opacity="0.22" stroke-dasharray="15.70 360" stroke-dashoffset="-124.60" style="--i:7"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#2447C8" stroke-opacity="1" stroke-dasharray="15.70 360" stroke-dashoffset="-141.90" style="--i:8"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#2447C8" stroke-opacity="0.22" stroke-dasharray="15.70 360" stroke-dashoffset="-159.20" style="--i:9"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#2447C8" stroke-opacity="0.22" stroke-dasharray="15.70 360" stroke-dashoffset="-176.50" style="--i:10"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#F26B1D" stroke-opacity="1" stroke-dasharray="15.70 360" stroke-dashoffset="-200.80" style="--i:11"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#F26B1D" stroke-opacity="1" stroke-dasharray="15.70 360" stroke-dashoffset="-218.10" style="--i:12"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#F26B1D" stroke-opacity="0.22" stroke-dasharray="15.70 360" stroke-dashoffset="-235.40" style="--i:13"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#F26B1D" stroke-opacity="1" stroke-dasharray="15.70 360" stroke-dashoffset="-252.70" style="--i:14"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#F26B1D" stroke-opacity="1" stroke-dasharray="15.70 360" stroke-dashoffset="-270.00" style="--i:15"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#F26B1D" stroke-opacity="0.22" stroke-dasharray="15.70 360" stroke-dashoffset="-287.30" style="--i:16"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#F26B1D" stroke-opacity="0.22" stroke-dasharray="15.70 360" stroke-dashoffset="-304.60" style="--i:17"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#F26B1D" stroke-opacity="0.22" stroke-dasharray="15.70 360" stroke-dashoffset="-321.90" style="--i:18"/><circle cx="300" cy="300" r="250" pathLength="360" stroke="#F26B1D" stroke-opacity="0.22" stroke-dasharray="15.70 360" stroke-dashoffset="-339.20" style="--i:19"/></g></svg>
+      <svg class="login-mark" viewBox="0 0 64 64"><use href="#i-mark"/></svg>
+      <p class="login-brand-word">CleanCave</p>
+      <p class="login-brand-line">Gestión de tareas del hogar sin conflictos.</p>
+    </section>
 
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="login">Ingresar</button>
-        <button class="tab-btn" data-tab="register">Crear hogar nuevo</button>
+    <section class="login-panel">
+      <div class="login-card">
+        <h1 class="sr-only">Ingresar a CleanCave</h1>
+
+        <div class="segmented tabs" role="tablist" aria-label="Acceso">
+          <button class="tab-btn active" data-tab="login" role="tab" type="button">Ingresar</button>
+          <button class="tab-btn" data-tab="register" role="tab" type="button">Crear hogar nuevo</button>
+        </div>
+
+        <form id="form-login" class="tab-panel active stack" data-panel="login">
+          <label>Usuario
+            <input type="text" id="login-username" required placeholder="ej: delfina" autocomplete="username" autocapitalize="off">
+          </label>
+          <label>Contraseña
+            <input type="password" id="login-password" required autocomplete="current-password">
+          </label>
+          <button type="submit" class="btn primary block">Ingresar</button>
+          <p class="error" id="login-error" role="alert"></p>
+          <div class="login-links">
+            <button type="button" id="btn-forgot" class="link-btn">¿Olvidaste tu contraseña?</button>
+            <button type="button" id="btn-clear-cache" class="link-btn quiet">¿No ves los últimos cambios? Borrar caché</button>
+          </div>
+        </form>
+
+        <form id="form-forgot" class="tab-panel stack" data-panel="forgot" hidden>
+          <p class="muted">Te mandamos un link al email de recuperación que tengas cargado en tu perfil.</p>
+          <label>Usuario
+            <input type="text" id="forgot-username" required placeholder="delfina" autocapitalize="off">
+          </label>
+          <button type="submit" class="btn primary block">Enviar link de recuperación</button>
+          <button type="button" id="btn-forgot-cancel" class="link-btn">Volver a ingresar</button>
+          <p class="error" id="forgot-error" role="alert"></p>
+          <p class="success" id="forgot-success"></p>
+        </form>
+
+        <form id="form-register" class="tab-panel stack" data-panel="register" hidden>
+          <label>Nombre del hogar
+            <input type="text" id="reg-household" required placeholder="Ej: Cueva">
+          </label>
+          <fieldset class="member-fieldset">
+            <legend><span class="member-dot a"></span>Integrante 1</legend>
+            <label>Nombre <input type="text" id="reg-name1" required></label>
+            <div class="row-2">
+              <label>Usuario <input type="text" id="reg-user1" required placeholder="sin espacios" autocapitalize="off"></label>
+              <label>Contraseña <input type="password" id="reg-pass1" required autocomplete="new-password"></label>
+            </div>
+          </fieldset>
+          <fieldset class="member-fieldset">
+            <legend><span class="member-dot b"></span>Integrante 2</legend>
+            <label>Nombre <input type="text" id="reg-name2" required></label>
+            <div class="row-2">
+              <label>Usuario <input type="text" id="reg-user2" required placeholder="sin espacios" autocapitalize="off"></label>
+              <label>Contraseña <input type="password" id="reg-pass2" required autocomplete="new-password"></label>
+            </div>
+          </fieldset>
+          <button type="submit" class="btn primary block">Crear hogar</button>
+          <p class="error" id="register-error" role="alert"></p>
+        </form>
+
+        <button id="version-info" class="version-info" type="button">
+          Versión <span id="current-version">…</span>
+        </button>
       </div>
-
-      <form id="form-login" class="tab-panel active" data-panel="login">
-        <label>Usuario
-          <input type="text" id="login-username" required placeholder="ej: delfina" autocomplete="username">
-        </label>
-        <label>Contraseña
-          <input type="password" id="login-password" required autocomplete="current-password">
-        </label>
-        <button type="submit" class="btn primary">Ingresar</button>
-        <button type="button" id="btn-forgot" class="link-btn">¿Olvidaste tu contraseña?</button>
-        <button type="button" id="btn-clear-cache" class="link-btn" style="color:var(--muted)">¿No ves los últimos cambios? Borrar caché</button>
-        <p class="error" id="login-error"></p>
-      </form>
-
-      <form id="form-forgot" class="tab-panel" data-panel="forgot" hidden>
-        <p class="muted">Te vamos a mandar un link al email de recuperación que tengas cargado en tu perfil.</p>
-        <label>Usuario
-          <input type="text" id="forgot-username" required placeholder="delfina">
-        </label>
-        <button type="submit" class="btn primary">Enviar link de recuperación</button>
-        <button type="button" id="btn-forgot-cancel" class="link-btn">Volver a ingresar</button>
-        <p class="error" id="forgot-error"></p>
-        <p class="success" id="forgot-success"></p>
-      </form>
-
-      <form id="form-register" class="tab-panel" data-panel="register">
-        <label>Nombre del hogar
-          <input type="text" id="reg-household" required placeholder="Ej: Cueva">
-        </label>
-        <h3>Integrante 1</h3>
-        <label>Nombre <input type="text" id="reg-name1" required></label>
-        <label>Usuario <input type="text" id="reg-user1" required placeholder="sin espacios"></label>
-        <label>Contraseña <input type="password" id="reg-pass1" required></label>
-        <h3>Integrante 2</h3>
-        <label>Nombre <input type="text" id="reg-name2" required></label>
-        <label>Usuario <input type="text" id="reg-user2" required placeholder="sin espacios"></label>
-        <label>Contraseña <input type="password" id="reg-pass2" required></label>
-        <button type="submit" class="btn primary">Crear hogar</button>
-        <p class="error" id="register-error"></p>
-      </form>
-      <div id="version-info">
-        Versión: <span id="current-version">cargando...</span>
-      </div>
-    </div>
+    </section>
   </div>
 
   <!-- ===================== MODAL: historial de versiones ===================== -->
   <div id="changelog-modal" class="modal-overlay" hidden>
-    <div class="modal card" style="max-width:600px;">
+    <div class="modal wide-modal">
       <h3>Historial de versiones</h3>
-      <div id="changelog-content" style="font-size:13px;"></div>
+      <div id="changelog-content" class="changelog"></div>
       <div class="modal-actions">
-        <button id="changelog-close" class="btn ghost small">Cerrar</button>
+        <button id="changelog-close" class="btn ghost" data-dismiss>Cerrar</button>
       </div>
     </div>
   </div>
 
   <!-- ===================== APP ===================== -->
-  <div id="view-app" class="view" hidden>
-    <header class="topbar">
-      <div class="topbar-left">
-        <span class="logo">🧹</span>
-        <span id="household-name" class="household-name"></span>
-      </div>
-      <div class="topbar-right">
-        <button id="btn-notifications" class="icon-btn" title="Notificaciones">🔔<span id="notif-dot" class="dot" hidden></span></button>
-        <button id="btn-profile" class="profile-btn" title="Mi perfil">
-          <span id="profile-avatar" class="avatar small"></span>
-          <span id="current-user-name" class="current-user"></span>
-        </button>
-        <button id="btn-logout" class="btn ghost small">Salir</button>
-      </div>
-    </header>
+  <div id="view-app" class="view app-shell" hidden>
 
-    <nav class="topbar-nav">
-      <button class="nav-btn active" data-page="dashboard">Semana en curso</button>
-      <button class="nav-btn" data-page="configure-week">Configurar semana</button>
-      <button class="nav-btn" data-page="tasks">Configurar tareas</button>
-      <button class="nav-btn" data-page="global-tasks">Tareas globales</button>
-      <button class="nav-btn" data-page="shopping-list">Lista compra</button>
-      <button class="nav-btn" data-page="calendar">Calendario</button>
-      <button class="nav-btn" data-page="versus">Versus</button>
-      <button class="nav-btn" data-page="names">Nombres</button>
-      <button class="nav-btn" data-page="history">Histórico</button>
-      <button class="nav-btn" data-page="stats">Estadísticas</button>
-      <button class="nav-btn" data-page="profile">Perfil</button>
-    </nav>
-
-    <div id="notifications-panel" class="notifications-panel" hidden></div>
-
-    <!-- -------- DASHBOARD -------- -->
-    <main id="page-dashboard" class="page active">
-      <div class="dashboard-header">
-        <div>
-          <h2>Semana del <span id="week-label"></span></h2>
-          <p class="muted">La lista se genera sola cada domingo. Tocá una tarea tuya para marcarla como hecha, o pedí un intercambio con el ícono 🔁.</p>
+    <aside class="sidebar" aria-label="Navegación principal">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-mark"/></svg>
+        <div class="brand-text">
+          <span class="brand-word">CleanCave</span>
+          <span id="household-name" class="household-name"></span>
         </div>
       </div>
 
+      <nav class="side-nav">
+        <div class="nav-group">
+          <p class="nav-group-label">Esta semana</p>
+          <button class="nav-btn active" data-page="dashboard"><svg><use href="#i-week"/></svg><span>Semana en curso</span></button>
+          <button class="nav-btn" data-page="configure-week"><svg><use href="#i-sliders"/></svg><span>Configurar semana</span></button>
+        </div>
+        <div class="nav-group">
+          <p class="nav-group-label">La casa</p>
+          <button class="nav-btn" data-page="global-tasks"><svg><use href="#i-house"/></svg><span>Tareas globales</span></button>
+          <button class="nav-btn" data-page="shopping-list"><svg><use href="#i-cart"/></svg><span>Lista de compra</span></button>
+          <button class="nav-btn" data-page="calendar"><svg><use href="#i-cal"/></svg><span>Calendario</span></button>
+          <button class="nav-btn" data-page="tasks"><svg><use href="#i-list"/></svg><span>Configurar tareas</span></button>
+        </div>
+        <div class="nav-group">
+          <p class="nav-group-label">Registro</p>
+          <button class="nav-btn" data-page="history"><svg><use href="#i-history"/></svg><span>Histórico</span></button>
+          <button class="nav-btn" data-page="stats"><svg><use href="#i-chart"/></svg><span>Estadísticas</span></button>
+        </div>
+        <div class="nav-group">
+          <p class="nav-group-label">Entre ustedes</p>
+          <button class="nav-btn" data-page="versus"><svg><use href="#i-vs"/></svg><span>Versus</span></button>
+          <button class="nav-btn" data-page="names"><svg><use href="#i-baby"/></svg><span>Nombres</span></button>
+        </div>
+      </nav>
+
+      <div class="sidebar-foot">
+        <button id="btn-profile" class="profile-btn" title="Mi perfil" data-page-link="profile">
+          <span id="profile-avatar" class="avatar small"></span>
+          <span id="current-user-name" class="current-user"></span>
+        </button>
+        <button id="btn-logout" class="icon-btn" title="Salir" aria-label="Salir"><svg><use href="#i-logout"/></svg></button>
+      </div>
+    </aside>
+
+    <header class="topbar">
+      <div class="topbar-brand">
+        <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-mark"/></svg>
+        <span id="household-name-mobile" class="topbar-title"></span>
+      </div>
+      <div class="topbar-right">
+        <button id="btn-notifications" class="icon-btn" title="Notificaciones" aria-label="Notificaciones" aria-expanded="false" aria-controls="notifications-panel"><svg><use href="#i-bell"/></svg><span id="notif-dot" class="dot" hidden></span></button>
+        <button id="btn-profile-mobile" class="avatar-btn" aria-label="Mi perfil"><span id="profile-avatar-mobile" class="avatar small"></span></button>
+      </div>
+    </header>
+
+    <div id="notifications-panel" class="notifications-panel" hidden role="region" aria-label="Notificaciones"></div>
+
+    <div class="content">
+
+    <!-- -------- DASHBOARD -------- -->
+    <main id="page-dashboard" class="page active">
+      <header class="page-head">
+        <div>
+          <p class="page-kicker" id="week-kicker">Semana en curso</p>
+          <h1>Semana del <span id="week-label"></span></h1>
+        </div>
+      </header>
+
       <div id="week-proposal-banner" class="week-proposal-banner" hidden></div>
+
+      <section class="wheel-stage" aria-label="Avance de la semana">
+        <div class="wheel-wrap">
+          <svg id="week-wheel" class="week-wheel" viewBox="0 0 320 320" role="img" aria-labelledby="wheel-caption"></svg>
+          <div class="wheel-center">
+            <span class="wheel-num"><span id="wheel-done">0</span><span class="wheel-of">/<span id="wheel-total">0</span></span></span>
+            <span class="wheel-label">tareas hechas</span>
+          </div>
+          <div id="wheel-tip" class="wheel-tip" hidden></div>
+        </div>
+        <div class="wheel-side">
+          <p id="wheel-caption" class="wheel-caption"></p>
+          <div id="wheel-people" class="wheel-people"></div>
+        </div>
+      </section>
 
       <div id="columns" class="columns"></div>
     </main>
 
     <!-- -------- CONFIGURE WEEK -------- -->
     <main id="page-configure-week" class="page">
-      <div class="dashboard-header">
+      <header class="page-head">
         <div>
-          <h2>Configurar semana</h2>
-          <p class="muted">Reasigná manualmente a quién le toca cada tarea de la semana en curso. Al confirmar, les llega una propuesta a todos los integrantes del hogar: recién se aplica cuando todos la aceptan. Si alguien la rechaza, la semana queda como estaba.</p>
+          <h1>Configurar semana</h1>
+          <p class="lede">Reasigná a mano quién hace cada tarea pendiente. Al confirmar, le llega una propuesta a todo el hogar y se aplica cuando todos la aceptan.</p>
         </div>
-      </div>
+      </header>
 
       <div id="configure-week-status" class="configure-status"></div>
       <div id="configure-week-list" class="configure-week-list"></div>
-      <div id="configure-week-actions" class="configure-week-actions" hidden>
-        <button id="configure-week-confirm" class="btn primary">Confirmar</button>
-        <button id="configure-week-reset" class="btn ghost small">Descartar cambios</button>
-        <p class="error" id="configure-week-error"></p>
+      <div id="configure-week-actions" class="action-bar" hidden>
+        <button id="configure-week-confirm" class="btn primary">Enviar propuesta</button>
+        <button id="configure-week-reset" class="btn ghost">Descartar cambios</button>
+        <p class="error" id="configure-week-error" role="alert"></p>
         <p class="success" id="configure-week-success"></p>
       </div>
     </main>
 
     <!-- -------- TASKS ADMIN -------- -->
     <main id="page-tasks" class="page">
-      <div class="dashboard-header">
+      <header class="page-head">
         <div>
-          <h2>Configurar tareas</h2>
-          <p class="muted">Agregá, editá, desactivá o eliminá tareas. Desactivar conserva el historial; eliminar la borra del todo (lo ya completado sigue en el histórico).</p>
+          <h1>Configurar tareas</h1>
+          <p class="lede">Las tareas que entran en la rotación. Desactivar conserva el historial; eliminar la borra (lo ya hecho queda en el histórico).</p>
         </div>
-      </div>
+      </header>
 
-      <form id="form-new-task" class="new-task-form card">
-        <input type="text" id="new-task-name" placeholder="Nombre de la tarea" required>
-        <select id="new-task-freq"></select>
-        <input type="number" id="new-task-custom-days" placeholder="días" min="1" hidden style="width:80px">
-        <textarea id="new-task-description" placeholder="Descripción / subtareas (opcional)" rows="1"></textarea>
-        <button type="submit" class="btn primary">+ Agregar</button>
+      <form id="form-new-task" class="composer composer-task">
+        <input type="text" id="new-task-name" placeholder="Nueva tarea, ej: Lavar el auto" required aria-label="Nombre de la tarea">
+        <select id="new-task-freq" aria-label="Frecuencia"></select>
+        <input type="number" id="new-task-custom-days" placeholder="Días" min="1" hidden aria-label="Cada cuántos días">
+        <textarea id="new-task-description" placeholder="Descripción o subtareas (opcional)" rows="1" aria-label="Descripción"></textarea>
+        <button type="submit" class="btn primary"><svg class="btn-icon"><use href="#i-plus"/></svg>Agregar</button>
       </form>
 
-      <table class="tasks-table" id="tasks-table">
-        <thead>
-          <tr><th>Tarea</th><th>Frecuencia</th><th>Estado</th><th></th></tr>
-        </thead>
-        <tbody id="tasks-tbody"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table class="tasks-table" id="tasks-table">
+          <thead>
+            <tr><th>Tarea</th><th>Frecuencia</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr>
+          </thead>
+          <tbody id="tasks-tbody"></tbody>
+        </table>
+      </div>
     </main>
 
     <!-- -------- HISTORY -------- -->
     <main id="page-history" class="page">
-      <div class="dashboard-header">
+      <header class="page-head">
         <div>
-          <h2>Histórico</h2>
-          <p class="muted">Elegí una semana para ver qué le tocó a cada uno, qué se completó (y cuándo) y los intercambios de esa semana.</p>
+          <h1>Histórico</h1>
+          <p class="lede">Qué le tocó a cada uno, qué se hizo y cuándo, y los intercambios de esa semana.</p>
         </div>
-        <select id="history-week-select"></select>
+      </header>
+      <div class="toolbar">
+        <select id="history-week-select" aria-label="Semana"></select>
       </div>
       <div id="history-content"></div>
     </main>
 
     <!-- -------- STATS -------- -->
     <main id="page-stats" class="page">
-      <div class="dashboard-header">
+      <header class="page-head">
         <div>
-          <h2>Estadísticas</h2>
-          <p class="muted">Calculadas sobre las semanas ya cerradas (la semana en curso todavía puede completarse).</p>
+          <h1>Estadísticas</h1>
+          <p class="lede">Sobre semanas ya cerradas: la semana en curso todavía puede completarse.</p>
+        </div>
+      </header>
+      <div class="toolbar">
+        <div class="segmented" id="stats-period" role="radiogroup" aria-label="Período">
+          <button type="button" role="radio" data-period="4">4 semanas</button>
+          <button type="button" role="radio" data-period="12">12 semanas</button>
+          <button type="button" role="radio" data-period="all">Todo</button>
         </div>
       </div>
       <div id="stats-content"></div>
     </main>
 
-    <!-- -------- PROFILE (página, no modal) -------- -->
+    <!-- -------- PROFILE -------- -->
     <main id="page-profile" class="page">
-      <button id="profile-back" class="btn ghost small back-btn">← Volver</button>
-      <div class="dashboard-header">
-        <div>
-          <h2>Mi perfil</h2>
-        </div>
-      </div>
+      <button id="profile-back" class="btn ghost back-btn"><svg class="btn-icon"><use href="#i-left"/></svg>Volver</button>
+      <header class="page-head">
+        <div><h1>Mi perfil</h1></div>
+      </header>
 
       <div class="profile-page-grid">
-        <div class="card profile-section-card">
-          <h4>Foto de perfil</h4>
+        <section class="panel profile-section-card">
+          <h2 class="panel-title">Foto de perfil</h2>
           <div class="profile-avatar-row">
             <span id="profile-page-avatar" class="avatar large"></span>
-            <input type="file" id="avatar-file-input" accept="image/*">
-            <span id="avatar-upload-status" class="upload-status" hidden></span>
+            <div class="stack-sm">
+              <label class="btn ghost file-btn">
+                <input type="file" id="avatar-file-input" accept="image/*">
+                Elegir foto
+              </label>
+              <span id="avatar-upload-status" class="upload-status" hidden></span>
+            </div>
           </div>
-          <p class="error" id="avatar-error"></p>
-        </div>
+          <p class="error" id="avatar-error" role="alert"></p>
+        </section>
 
-        <div class="card profile-section-card">
-          <h4>Cambiar contraseña</h4>
-          <label>Contraseña actual <input type="password" id="pwd-current"></label>
-          <label>Contraseña nueva <input type="password" id="pwd-new"></label>
-          <button id="pwd-save" class="btn ghost small">Actualizar contraseña</button>
-          <p class="error" id="pwd-error"></p>
+        <section class="panel profile-section-card stack">
+          <h2 class="panel-title">Cambiar contraseña</h2>
+          <label>Contraseña actual <input type="password" id="pwd-current" autocomplete="current-password"></label>
+          <label>Contraseña nueva <input type="password" id="pwd-new" autocomplete="new-password"></label>
+          <div><button id="pwd-save" class="btn ghost">Actualizar contraseña</button></div>
+          <p class="error" id="pwd-error" role="alert"></p>
           <p class="success" id="pwd-success"></p>
-        </div>
+        </section>
 
-        <div class="card profile-section-card">
-          <h4>Email de recuperación</h4>
-          <p class="muted">Se usa para poder recuperar tu contraseña si la olvidás.</p>
+        <section class="panel profile-section-card stack">
+          <h2 class="panel-title">Email de recuperación</h2>
+          <p class="muted">Sirve para recuperar tu contraseña si la olvidás.</p>
           <label>Email <input type="email" id="recovery-email" placeholder="tu-email@ejemplo.com"></label>
-          <button id="email-save" class="btn ghost small">Guardar email</button>
+          <div><button id="email-save" class="btn ghost">Guardar email</button></div>
           <p class="success" id="email-success"></p>
-        </div>
+        </section>
 
-        <button id="btn-logout-mobile" class="btn ghost" style="color:var(--danger);width:100%;justify-content:center;">Cerrar sesión</button>
+        <button id="btn-logout-mobile" class="btn ghost danger-text block"><svg class="btn-icon"><use href="#i-logout"/></svg>Cerrar sesión</button>
       </div>
     </main>
 
     <!-- -------- GLOBAL TASKS -------- -->
     <main id="page-global-tasks" class="page">
-      <div class="dashboard-header">
+      <header class="page-head">
         <div>
-          <h2>Tareas globales del hogar</h2>
-          <p class="muted">Tareas únicas que no dependen del reparto semanal: arreglos, trámites, compras grandes, etc. Cualquier integrante puede crearlas, marcarlas como hechas o eliminarlas.</p>
+          <h1>Tareas globales</h1>
+          <p class="lede">Lo que no entra en la rotación semanal: arreglos, trámites, compras grandes. Cualquiera puede crearlas, cerrarlas o borrarlas.</p>
         </div>
-      </div>
+        <div class="head-stat"><span class="head-stat-num" id="global-tasks-count">0</span><span class="head-stat-label">abiertas</span></div>
+      </header>
 
-      <form id="form-new-global-task" class="new-task-form card">
-        <input type="text" id="new-global-task-name" placeholder="Nombre de la tarea" required style="min-width:200px;">
-        <textarea id="new-global-task-desc" placeholder="Descripción (opcional)" rows="1" style="min-width:200px;"></textarea>
-        <button type="submit" class="btn primary">+ Agregar</button>
+      <form id="form-new-global-task" class="composer">
+        <input type="text" id="new-global-task-name" placeholder="Nueva tarea, ej: Cambiar la cerradura" required aria-label="Nombre de la tarea">
+        <textarea id="new-global-task-desc" placeholder="Descripción (opcional)" rows="1" aria-label="Descripción"></textarea>
+        <button type="submit" class="btn primary"><svg class="btn-icon"><use href="#i-plus"/></svg>Agregar</button>
       </form>
 
-      <p id="global-tasks-count" style="margin:8px 0;font-size:13px;color:var(--muted);"></p>
+      <div id="global-tasks-list" class="item-list"></div>
 
-      <div id="global-tasks-list"></div>
-
-      <details id="global-tasks-history-details" style="margin-top:24px;">
-        <summary style="cursor:pointer;font-size:14px;font-weight:600;color:var(--muted);padding:8px 0;">Histórico tareas globales</summary>
-        <div id="global-tasks-history-content" style="padding-top:8px;font-size:13px;"></div>
+      <details id="global-tasks-history-details" class="disclosure">
+        <summary>Actividad de tareas globales</summary>
+        <div id="global-tasks-history-content"></div>
       </details>
     </main>
 
     <!-- -------- LISTA DE COMPRA -------- -->
     <main id="page-shopping-list" class="page">
-      <div class="dashboard-header">
+      <header class="page-head">
         <div>
-          <h2>Lista de compra</h2>
-          <p class="muted">Artículos que faltan comprar para el hogar. Agregá lo que haga falta y sacalo cuando lo lleves.</p>
+          <h1>Lista de compra</h1>
+          <p class="lede">Lo que falta en casa. Sacalo de la lista cuando lo compres.</p>
         </div>
-      </div>
+        <div class="head-stat"><span class="head-stat-num" id="shopping-count">0</span><span class="head-stat-label">por comprar</span></div>
+      </header>
 
-      <form id="form-new-shopping-item" class="new-task-form card">
-        <input type="text" id="new-shopping-item-name" placeholder="¿Qué falta comprar?" required>
-        <button type="submit" class="btn primary">+ Agregar</button>
+      <form id="form-new-shopping-item" class="composer">
+        <input type="text" id="new-shopping-item-name" placeholder="¿Qué falta comprar?" required aria-label="Artículo">
+        <button type="submit" class="btn primary"><svg class="btn-icon"><use href="#i-plus"/></svg>Agregar</button>
       </form>
-      <p class="error" id="shopping-error"></p>
+      <p class="error" id="shopping-error" role="alert"></p>
 
-      <div id="shopping-items-list"></div>
+      <div id="shopping-items-list" class="item-list shopping-list"></div>
     </main>
 
     <!-- -------- CALENDARIO -------- -->
     <main id="page-calendar" class="page">
-      <div class="dashboard-header">
+      <header class="page-head">
         <div>
-          <h2>Calendario</h2>
-          <p class="muted">Eventos compartidos del hogar: pagos, planes, salidas. Tocá un día para ver su detalle o crear un evento.</p>
+          <h1 id="calendar-month-label" class="calendar-month-label">Calendario</h1>
+          <p class="lede">Pagos, planes y salidas del hogar. Tocá un día para verlo o crear un evento.</p>
         </div>
+      </header>
+
+      <div class="toolbar calendar-toolbar">
+        <div class="btn-group">
+          <button id="calendar-prev" class="icon-btn bordered" title="Mes anterior" aria-label="Mes anterior"><svg><use href="#i-left"/></svg></button>
+          <button id="calendar-today" class="btn ghost">Hoy</button>
+          <button id="calendar-next" class="icon-btn bordered" title="Mes siguiente" aria-label="Mes siguiente"><svg><use href="#i-right"/></svg></button>
+        </div>
+        <button id="calendar-new-event" class="btn primary"><svg class="btn-icon"><use href="#i-plus"/></svg>Nuevo evento</button>
       </div>
 
-      <div class="calendar-toolbar">
-        <button id="calendar-prev" class="btn ghost small" title="Mes anterior">‹</button>
-        <button id="calendar-today" class="btn ghost small">Hoy</button>
-        <button id="calendar-next" class="btn ghost small" title="Mes siguiente">›</button>
-        <span id="calendar-month-label" class="calendar-month-label"></span>
-        <button id="calendar-new-event" class="btn primary small">Nuevo evento</button>
+      <div class="calendar-board">
+        <div id="calendar-weekdays" class="calendar-weekdays"></div>
+        <div id="calendar-grid" class="calendar-grid"></div>
       </div>
-
-      <div id="calendar-weekdays" class="calendar-weekdays"></div>
-      <div id="calendar-grid" class="calendar-grid"></div>
     </main>
 
     <!-- -------- VERSUS -------- -->
     <main id="page-versus" class="page">
-      <div class="dashboard-header">
+      <header class="page-head">
         <div>
-          <h2>Versus</h2>
-          <p class="muted">La batalla por ver quién es más de Virgo.</p>
+          <h1>Versus</h1>
+          <p class="lede">La batalla por ver quién es más de Virgo.</p>
         </div>
-        <button id="btn-versus-add" class="btn primary">+ Agregar</button>
-      </div>
+        <button id="btn-versus-add" class="btn primary"><svg class="btn-icon"><use href="#i-plus"/></svg>Agregar prueba</button>
+      </header>
 
-      <form id="form-new-versus-card" class="new-task-form card" hidden>
-        <textarea id="new-versus-card-text" maxlength="200" rows="2" placeholder="Escribí una prueba… (máx. 200 caracteres)"></textarea>
+      <form id="form-new-versus-card" class="composer" hidden>
+        <textarea id="new-versus-card-text" maxlength="200" rows="2" placeholder="Escribí una prueba… (máx. 200 caracteres)" aria-label="Prueba"></textarea>
         <button type="submit" class="btn primary">Publicar</button>
       </form>
-      <p class="error" id="versus-error"></p>
+      <p class="error" id="versus-error" role="alert"></p>
 
       <div id="versus-board" class="versus-board">
         <div class="versus-head-cell" id="versus-head-me" role="cell" aria-label="Pruebas sobre mí"></div>
         <div class="versus-head-cell" id="versus-head-other" role="cell" aria-label="Pruebas sobre mi pareja"></div>
-        <div class="versus-line" role="separator" aria-label="Separación entre usuarios"></div>
+        <div class="versus-line" role="separator" aria-label="Separación entre usuarios"><span>vs</span></div>
         <section class="versus-side" id="versus-side-me" aria-label="Pruebas sobre mí"></section>
         <section class="versus-side" id="versus-side-other" aria-label="Pruebas sobre mi pareja"></section>
       </div>
@@ -330,30 +446,54 @@
 
     <!-- -------- NOMBRES -------- -->
     <main id="page-names" class="page">
-      <div class="dashboard-header">
+      <header class="page-head">
         <div>
-          <h2>Nombres</h2>
-          <p class="muted">Cada integrante puede sugerir nombres y puntear todos, incluso el propio. Los puntajes del 1 al 5 suman para el ranking; con "Vetar" (-1) el nombre baja al final y se marca como vetado, pero sigue visible. Cualquiera puede eliminar una sugerencia.</p>
+          <h1>Nombres</h1>
+          <p class="lede">Sugieran y puntúen del 1 al 5. Vetar manda el nombre al final, pero sigue visible.</p>
         </div>
-        <button id="btn-names-add" class="btn primary">Agregar nombre</button>
-      </div>
+        <button id="btn-names-add" class="btn primary"><svg class="btn-icon"><use href="#i-plus"/></svg>Agregar nombre</button>
+      </header>
 
-      <form id="form-new-name" class="new-task-form card" hidden>
-        <input type="text" id="new-name-text" placeholder="Escribí un nombre" maxlength="60" required>
+      <form id="form-new-name" class="composer" hidden>
+        <input type="text" id="new-name-text" placeholder="Escribí un nombre" maxlength="60" required aria-label="Nombre">
         <button type="submit" class="btn primary">Guardar</button>
       </form>
-      <p class="error" id="names-error"></p>
+      <p class="error" id="names-error" role="alert"></p>
 
       <div id="names-list" class="names-list"></div>
     </main>
+
+    </div>
+
+    <nav class="tabbar" aria-label="Navegación">
+      <button class="nav-btn active" data-page="dashboard"><svg><use href="#i-week"/></svg><span>Semana</span></button>
+      <button class="nav-btn" data-page="calendar"><svg><use href="#i-cal"/></svg><span>Calendario</span></button>
+      <button class="nav-btn" data-page="shopping-list"><svg><use href="#i-cart"/></svg><span>Compras</span></button>
+      <button class="nav-btn" data-page="tasks" aria-label="Configurar tareas"><svg><use href="#i-list"/></svg><span>Tareas</span></button>
+      <button id="tabbar-more" class="tab-more" aria-haspopup="dialog" aria-expanded="false"><svg><use href="#i-more"/></svg><span>Más</span></button>
+    </nav>
+
+    <div id="more-sheet" class="sheet-overlay" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Más secciones">
+        <span class="sheet-grip" aria-hidden="true"></span>
+        <div class="sheet-grid">
+          <button class="nav-btn" data-page="configure-week"><svg><use href="#i-sliders"/></svg><span>Configurar semana</span></button>
+          <button class="nav-btn" data-page="global-tasks"><svg><use href="#i-house"/></svg><span>Tareas globales</span></button>
+          <button class="nav-btn" data-page="stats"><svg><use href="#i-chart"/></svg><span>Estadísticas</span></button>
+          <button class="nav-btn" data-page="history"><svg><use href="#i-history"/></svg><span>Histórico</span></button>
+          <button class="nav-btn" data-page="versus"><svg><use href="#i-vs"/></svg><span>Versus</span></button>
+          <button class="nav-btn" data-page="names"><svg><use href="#i-baby"/></svg><span>Nombres</span></button>
+        </div>
+      </div>
+    </div>
   </div>
 
 </div>
 
 <!-- ===================== MODAL: intercambiar tarea ===================== -->
 <div id="swap-modal" class="modal-overlay" hidden>
-  <div class="modal card">
-    <h3>Intercambiar tarea</h3>
+  <div class="modal stack">
+    <h3>Proponer intercambio</h3>
     <label>Tu tarea a ofrecer
       <select id="swap-from-select"></select>
     </label>
@@ -361,122 +501,128 @@
       <select id="swap-target-select"></select>
     </label>
     <label>Mensaje (opcional)
-      <textarea id="swap-message" rows="2" placeholder="Ej: Dale que esta semana ando corto de tiempo"></textarea>
+      <textarea id="swap-message" rows="2" placeholder="Ej: Esta semana ando corto de tiempo"></textarea>
     </label>
+    <p class="error" id="swap-error" role="alert"></p>
     <div class="modal-actions">
-      <button id="swap-cancel" class="btn ghost small">Cancelar</button>
-      <button id="swap-submit" class="btn primary small">Enviar solicitud</button>
+      <button id="swap-cancel" class="btn ghost" data-dismiss>Cancelar</button>
+      <button id="swap-submit" class="btn primary">Enviar propuesta</button>
     </div>
-    <p class="error" id="swap-error"></p>
   </div>
 </div>
 
 <!-- ===================== MODAL: confirmar completar tarea ===================== -->
 <div id="confirm-modal" class="modal-overlay" hidden>
-  <div class="modal card small-modal">
-    <h3>Marcar como realizada</h3>
+  <div class="modal small-modal">
+    <h3>¿La hiciste?</h3>
     <p id="confirm-modal-text" class="muted"></p>
     <p class="hint">Una vez marcada, no se puede desmarcar.</p>
     <div class="modal-actions">
-      <button id="confirm-no" class="btn ghost small">No</button>
-      <button id="confirm-yes" class="btn primary small">Sí</button>
+      <button id="confirm-no" class="btn ghost" data-dismiss>Todavía no</button>
+      <button id="confirm-yes" class="btn primary">Marcar como hecha</button>
     </div>
   </div>
 </div>
 
 <!-- ===================== MODAL: celebración 100% ===================== -->
 <div id="celebration-modal" class="modal-overlay" hidden>
-  <div class="modal card celebration-modal">
-    <div class="celebration-emoji">🎉🏆🎉</div>
-    <h2>¡Felicitaciones!</h2>
-    <p>Cubriste todas tus responsabilidades de la semana. Por el resto de la semana, nadie te puede decir nada. 💪</p>
+  <div class="modal celebration-modal">
+    <svg class="celebration-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#i-mark"/></svg>
+    <h2>Semana cumplida</h2>
+    <p>Hiciste todas tus tareas. Por el resto de la semana, nadie te puede decir nada.</p>
     <div class="modal-actions center">
-      <button id="celebration-close" class="btn primary small">¡Gracias!</button>
+      <button id="celebration-close" class="btn primary" data-dismiss>Listo</button>
     </div>
   </div>
 </div>
-<div id="confetti-layer"></div>
+<div id="confetti-layer" aria-hidden="true"></div>
 
 <!-- ===================== MODAL: avatar ampliado ===================== -->
 <div id="avatar-modal" class="modal-overlay" hidden>
-  <div class="modal card" style="max-width:500px;align-items:center;text-align:center;">
-    <div style="position:relative;width:100%;">
-      <button id="avatar-modal-close" class="modal-x" style="position:absolute;top:-8px;right:-8px;">&times;</button>
-      <div id="avatar-modal-img" style="max-width:100%;border-radius:12px;overflow:hidden;"></div>
-    </div>
-    <p class="hint">Hacé clic en la X para cerrar</p>
+  <div class="modal avatar-modal">
+    <h3 class="sr-only">Foto de perfil</h3>
+    <button id="avatar-modal-close" class="modal-x icon-btn" aria-label="Cerrar" data-dismiss><svg><use href="#i-x"/></svg></button>
+    <div id="avatar-modal-img" class="avatar-modal-img"></div>
   </div>
 </div>
 
 <!-- ===================== MODAL: editar tarea ===================== -->
 <div id="edit-task-modal" class="modal-overlay" hidden>
-  <div class="modal card">
+  <div class="modal stack">
     <h3>Editar tarea</h3>
     <label>Nombre
       <input type="text" id="edit-task-name">
     </label>
-    <label>Frecuencia
-      <select id="edit-task-freq"></select>
-    </label>
-    <input type="number" id="edit-task-custom-days" placeholder="días" min="1" hidden>
-    <label>Descripción / subtareas
+    <div class="row-2">
+      <label>Frecuencia
+        <select id="edit-task-freq"></select>
+      </label>
+      <label class="custom-days-label">Cada cuántos días
+        <input type="number" id="edit-task-custom-days" placeholder="días" min="1" hidden>
+      </label>
+    </div>
+    <label>Descripción o subtareas
       <textarea id="edit-task-description" rows="3"></textarea>
     </label>
-    <div class="profile-section">
-      <h4>Registrar cuándo se hizo por última vez</h4>
-      <p class="muted">Para arrancar la rotación bien, en base a cómo venían repartiéndose esta tarea antes de usar la app.</p>
-      <label>Fecha <input type="date" id="edit-task-last-date"></label>
-      <label>La hizo <select id="edit-task-last-user"></select></label>
-      <button id="edit-task-save-history" class="btn ghost small">Guardar registro histórico</button>
-      <p class="error" id="edit-task-history-error"></p>
+    <div class="subpanel stack">
+      <h4>Cuándo se hizo por última vez</h4>
+      <p class="muted">Para que la rotación arranque bien, según cómo venían repartiéndose esta tarea antes de usar la app.</p>
+      <div class="row-2">
+        <label>Fecha <input type="text" data-cc="date" id="edit-task-last-date"></label>
+        <label>La hizo <select id="edit-task-last-user"></select></label>
+      </div>
+      <div><button id="edit-task-save-history" class="btn ghost">Guardar registro</button></div>
+      <p class="error" id="edit-task-history-error" role="alert"></p>
       <p class="success" id="edit-task-history-success"></p>
     </div>
+    <p class="error" id="edit-task-error" role="alert"></p>
     <div class="modal-actions">
-      <button id="edit-task-cancel" class="btn ghost small">Cancelar</button>
-      <button id="edit-task-save" class="btn primary small">Guardar</button>
+      <button id="edit-task-cancel" class="btn ghost" data-dismiss>Cancelar</button>
+      <button id="edit-task-save" class="btn primary">Guardar cambios</button>
     </div>
-    <p class="error" id="edit-task-error"></p>
   </div>
 </div>
 
 <!-- ===================== MODAL: eliminar tarea ===================== -->
 <div id="delete-task-modal" class="modal-overlay" hidden>
-  <div class="modal card small-modal">
+  <div class="modal small-modal">
     <h3>Eliminar tarea</h3>
     <p class="muted" id="delete-task-text"></p>
     <div class="modal-actions">
-      <button id="delete-task-cancel" class="btn ghost small">Cancelar</button>
-      <button id="delete-task-confirm" class="btn danger small">Eliminar</button>
+      <button id="delete-task-cancel" class="btn ghost" data-dismiss>Cancelar</button>
+      <button id="delete-task-confirm" class="btn danger">Eliminar</button>
     </div>
   </div>
 </div>
 
 <!-- ===================== MODAL: fijar tarea ===================== -->
 <div id="pin-task-modal" class="modal-overlay" hidden>
-  <div class="modal card">
+  <div class="modal stack">
     <h3>Fijar tarea</h3>
-    <p class="hint">Mientras dura la fijación, la tarea siempre le toca a esa persona. Al terminar el rango o al quitar la fijación, la rotación vuelve a la normalidad.</p>
+    <p class="hint">Mientras dure la fijación, la tarea siempre le toca a esa persona. Al terminar el rango o al quitarla, la rotación vuelve a la normalidad.</p>
     <label>Persona
       <select id="pin-task-user"></select>
     </label>
-    <label>Desde la semana
-      <input type="date" id="pin-task-from">
-    </label>
-    <label>Hasta la semana
-      <input type="date" id="pin-task-to">
-    </label>
-    <div class="modal-actions">
-      <button id="pin-task-remove" class="btn danger small" hidden>Quitar fijación</button>
-      <button id="pin-task-cancel" class="btn ghost small">Cancelar</button>
-      <button id="pin-task-save" class="btn primary small">Guardar</button>
+    <div class="row-2">
+      <label>Desde la semana
+        <input type="text" data-cc="date" id="pin-task-from">
+      </label>
+      <label>Hasta la semana
+        <input type="text" data-cc="date" id="pin-task-to">
+      </label>
     </div>
-    <p class="error" id="pin-task-error"></p>
+    <p class="error" id="pin-task-error" role="alert"></p>
+    <div class="modal-actions">
+      <button id="pin-task-remove" class="btn danger-text ghost push-left" hidden>Quitar fijación</button>
+      <button id="pin-task-cancel" class="btn ghost" data-dismiss>Cancelar</button>
+      <button id="pin-task-save" class="btn primary">Fijar</button>
+    </div>
   </div>
 </div>
 
 <!-- ===================== MODAL: editar tarea global ===================== -->
 <div id="edit-global-task-modal" class="modal-overlay" hidden>
-  <div class="modal card">
+  <div class="modal stack">
     <h3>Editar tarea global</h3>
     <label>Nombre
       <input type="text" id="edit-global-task-name">
@@ -484,17 +630,17 @@
     <label>Descripción
       <textarea id="edit-global-task-desc" rows="3"></textarea>
     </label>
+    <p class="error" id="edit-global-task-error" role="alert"></p>
     <div class="modal-actions">
-      <button id="edit-global-task-cancel" class="btn ghost small">Cancelar</button>
-      <button id="edit-global-task-save" class="btn primary small">Guardar</button>
+      <button id="edit-global-task-cancel" class="btn ghost" data-dismiss>Cancelar</button>
+      <button id="edit-global-task-save" class="btn primary">Guardar cambios</button>
     </div>
-    <p class="error" id="edit-global-task-error"></p>
   </div>
 </div>
 
 <!-- ===================== MODAL: crear/editar evento ===================== -->
 <div id="event-modal" class="modal-overlay" hidden>
-  <div class="modal card">
+  <div class="modal stack">
     <h3 id="event-modal-title">Nuevo evento</h3>
     <label>Título
       <input type="text" id="event-title" placeholder="Ej: Pago alquiler" required>
@@ -502,57 +648,58 @@
     <label>Descripción
       <textarea id="event-description" rows="2" placeholder="Opcional"></textarea>
     </label>
-    <label>Color
-      <span class="color-swatches" id="event-swatches"></span>
+    <div class="field">
+      <span class="field-label" id="event-color-label">Color</span>
+      <span class="color-swatches" id="event-swatches" role="radiogroup" aria-labelledby="event-color-label"></span>
       <input type="hidden" id="event-color" value="#c1652f">
-    </label>
+    </div>
     <div class="event-dates-row">
-      <label>Fecha inicial
-        <input type="date" id="event-start-date">
+      <label>Empieza
+        <input type="text" data-cc="date" id="event-start-date">
       </label>
-      <label>Hora inicial
-        <input type="time" id="event-start-time">
+      <label>Hora
+        <input type="text" data-cc="time" id="event-start-time">
       </label>
     </div>
     <div class="event-dates-row">
-      <label>Fecha final
-        <input type="date" id="event-end-date">
+      <label>Termina
+        <input type="text" data-cc="date" id="event-end-date">
       </label>
-      <label>Hora final
-        <input type="time" id="event-end-time">
+      <label>Hora
+        <input type="text" data-cc="time" id="event-end-time">
       </label>
     </div>
-    <label class="event-all-day-label">
-      <input type="checkbox" id="event-all-day"> Todo el día
+    <label class="switch-label">
+      <input type="checkbox" id="event-all-day" class="switch"> Todo el día
     </label>
+    <p class="error" id="event-error" role="alert"></p>
     <div class="modal-actions">
-      <button id="event-cancel" class="btn ghost small">Cancelar</button>
-      <button id="event-save" class="btn primary small">Guardar</button>
+      <button id="event-cancel" class="btn ghost" data-dismiss>Cancelar</button>
+      <button id="event-save" class="btn primary">Guardar evento</button>
     </div>
-    <p class="error" id="event-error"></p>
   </div>
 </div>
 
 <!-- ===================== MODAL: día (detalle de eventos) ===================== -->
 <div id="day-view-modal" class="modal-overlay" hidden>
-  <div class="modal card">
+  <div class="modal">
     <h3 id="day-view-title"></h3>
-    <div id="day-view-list"></div>
+    <div id="day-view-list" class="day-view-list"></div>
     <div class="modal-actions">
-      <button id="day-view-close" class="btn ghost small">Cerrar</button>
-      <button id="day-view-new-event" class="btn primary small">Nuevo evento</button>
+      <button id="day-view-close" class="btn ghost" data-dismiss>Cerrar</button>
+      <button id="day-view-new-event" class="btn primary"><svg class="btn-icon"><use href="#i-plus"/></svg>Nuevo evento</button>
     </div>
   </div>
 </div>
 
 <!-- ===================== MODAL: eliminar evento ===================== -->
 <div id="delete-event-modal" class="modal-overlay" hidden>
-  <div class="modal card small-modal">
+  <div class="modal small-modal">
     <h3>¿Eliminar el evento?</h3>
     <p class="muted" id="delete-event-text"></p>
     <div class="modal-actions">
-      <button id="delete-event-cancel" class="btn ghost small">Cancelar</button>
-      <button id="delete-event-confirm" class="btn danger small">Eliminar</button>
+      <button id="delete-event-cancel" class="btn ghost" data-dismiss>Cancelar</button>
+      <button id="delete-event-confirm" class="btn danger">Eliminar</button>
     </div>
   </div>
 </div>
@@ -568,6 +715,8 @@ OneSignalDeferred.push(function(OneSignal) {
 </script>
 <script src="calendar-utils.js"></script>
 <script src="versus-utils.js"></script>
+<script src="ui.js"></script>
+<script src="login-transition.js"></script>
 <script src="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
@@ -576,7 +725,7 @@ if ('serviceWorker' in navigator) {
     if (!refreshing) { refreshing = true; window.location.reload(); }
   });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then(reg => reg.update());
+    navigator.serviceWorker.register('/sw.js').then(reg => reg && reg.update()).catch(() => {});
   });
 }
 </script>

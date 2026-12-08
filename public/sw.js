@@ -1,4 +1,4 @@
-const CACHE = 'cleancache-v10';
+const CACHE = 'cleancache-v13';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -6,6 +6,9 @@ const APP_SHELL = [
   '/app.js',
   '/calendar-utils.js',
   '/versus-utils.js',
+  '/ui.js',
+  '/login-transition.js',
+  '/brand/logo-mark.svg',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
