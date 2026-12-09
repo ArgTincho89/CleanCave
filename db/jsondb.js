@@ -5,6 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { normalizeData } = require('./modules');
 
 const DATA_DIR = process.env.DATA_DIR || __dirname;
 let DB_FILE = path.join(DATA_DIR, 'data.json');
@@ -45,7 +46,9 @@ function load() {
     save(defaultData());
   }
   const raw = fs.readFileSync(DB_FILE, 'utf-8');
-  return JSON.parse(raw);
+  // Lazy normalization: legacy records get modules/role/seenIntros on read,
+  // and transaction() persists them on the next write.
+  return normalizeData(JSON.parse(raw));
 }
 
 function save(data) {

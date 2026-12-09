@@ -104,6 +104,7 @@ document.getElementById('form-login').addEventListener('submit', async e => {
     onReveal: () => { if (state.me) loadDashboard({ intro: true }); },
     onDone: () => {
       document.getElementById('view-login').hidden = true;
+      maybeShowIntro('dashboard', 700);
       release();
     }
   });
@@ -162,6 +163,7 @@ document.getElementById('btn-logout-mobile').addEventListener('click', async () 
 const TABBAR_PAGES = ['dashboard', 'calendar', 'shopping-list', 'tasks'];
 
 function showPage(pageId, navBtnPage) {
+  if (!moduleOn(pageId)) { pageId = 'dashboard'; navBtnPage = 'dashboard'; }
   const target = document.getElementById('page-' + pageId);
   const changed = !target.classList.contains('active');
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active', 'entering'));
@@ -189,6 +191,7 @@ function showPage(pageId, navBtnPage) {
   if (pageId === 'history') loadHistoryWeeks();
   if (pageId === 'stats') loadStats();
   if (pageId === 'configure-week') loadConfigureWeek();
+  if (pageId === 'settings') renderSettings();
   if (pageId === 'profile' && state.me) {
     setAvatarEl('profile-page-avatar', state.me.user, 'large');
     document.getElementById('recovery-email').value = state.me.user.recoveryEmail || '';
@@ -199,6 +202,7 @@ function showPage(pageId, navBtnPage) {
     document.getElementById('email-success').textContent = '';
     document.getElementById('avatar-error').textContent = '';
   }
+  if (changed) maybeShowIntro(pageId);
 }
 
 document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -222,6 +226,196 @@ moreBtn.addEventListener('click', () => {
 });
 moreSheet.addEventListener('click', e => { if (e.target === moreSheet) closeMoreSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !moreSheet.hidden) { closeMoreSheet(); moreBtn.focus(); } });
+
+// ---------------- Household modules, settings and section intros ----------------
+
+// Sections a household can switch on or off. "Semana en curso" is always on.
+// Keep ids in sync with TOGGLEABLE_MODULES in db/modules.js.
+const MODULES = [
+  { id: 'configure-week', name: 'Configurar semana', icon: 'i-sliders', desc: 'Reasignar a mano las tareas de la semana.' },
+  { id: 'global-tasks', name: 'Tareas globales', icon: 'i-house', desc: 'Arreglos, trámites y pendientes fuera de la rotación.' },
+  { id: 'shopping-list', name: 'Lista de compra', icon: 'i-cart', desc: 'Lo que falta en casa, compartido.' },
+  { id: 'calendar', name: 'Calendario', icon: 'i-cal', desc: 'Pagos, planes y salidas del hogar.' },
+  { id: 'tasks', name: 'Configurar tareas', icon: 'i-list', desc: 'Las tareas que entran en la rotación semanal.' },
+  { id: 'history', name: 'Histórico', icon: 'i-history', desc: 'Qué le tocó a cada uno en semanas anteriores.' },
+  { id: 'stats', name: 'Estadísticas', icon: 'i-chart', desc: 'Números de las semanas ya cerradas.' },
+  { id: 'versus', name: 'Versus', icon: 'i-vs', desc: 'Un tablero para picarse entre ustedes.' },
+  { id: 'names', name: 'Nombres', icon: 'i-baby', desc: 'Sugerir y puntuar nombres entre todos.' }
+];
+const MODULE_IDS = MODULES.map(m => m.id);
+
+function moduleOn(pageId) {
+  const mods = state.me && state.me.household && state.me.household.modules;
+  return !MODULE_IDS.includes(pageId) || !Array.isArray(mods) || mods.includes(pageId);
+}
+
+function isAdmin() {
+  return !!(state.me && state.me.user.role === 'admin');
+}
+
+// Hides the navigation entries of switched-off sections everywhere (sidebar,
+// tab bar and the "Más" sheet) and leaves a section that was just turned off.
+function applyModules() {
+  document.querySelectorAll('.nav-btn[data-page]').forEach(b => b.classList.toggle('is-off', !moduleOn(b.dataset.page)));
+  document.querySelectorAll('.side-nav .nav-group').forEach(g => g.classList.toggle('is-off', !g.querySelector('.nav-btn:not(.is-off)')));
+  const active = document.querySelector('.page.active');
+  if (active && !moduleOn(active.id.replace('page-', ''))) showPage('dashboard', 'dashboard');
+}
+
+const SETTINGS_ERRORS = {
+  not_admin: 'Solo un administrador puede hacer este cambio.',
+  last_admin: 'El hogar necesita al menos un administrador.',
+  invalid_module: 'Esa sección no existe.',
+  invalid_role: 'Ese permiso no existe.',
+  not_found: 'No encontramos a ese miembro.'
+};
+const settingsError = err => SETTINGS_ERRORS[err.message] || 'No se pudo guardar el cambio. Probá de nuevo.';
+
+function renderSettings() {
+  if (!state.me) return;
+  const admin = isAdmin();
+  document.getElementById('settings-modules-note').hidden = admin;
+  const core = `
+    <li class="module-row is-core">
+      <span class="module-icon"><svg><use href="#i-week"/></svg></span>
+      <span class="module-text"><strong>Semana en curso</strong><span>El reparto de la semana. Siempre activa.</span></span>
+      <input type="checkbox" class="switch" checked disabled aria-label="Semana en curso, siempre activa">
+    </li>`;
+  document.getElementById('settings-modules').innerHTML = core + MODULES.map(m => `
+    <li class="module-row">
+      <span class="module-icon"><svg><use href="#${m.icon}"/></svg></span>
+      <label class="module-text" for="mod-${m.id}"><strong>${m.name}</strong><span>${m.desc}</span></label>
+      <input type="checkbox" class="switch" id="mod-${m.id}" data-module="${m.id}" ${moduleOn(m.id) ? 'checked' : ''} ${admin ? '' : 'disabled'}>
+    </li>`).join('');
+
+  const adminCount = state.me.members.filter(m => m.role === 'admin').length;
+  document.getElementById('settings-members').innerHTML = state.me.members.map(m => {
+    const isMe = m.id === state.me.user.id;
+    const memberAdmin = m.role === 'admin';
+    const lockedLast = memberAdmin && adminCount <= 1;
+    const action = admin ? `
+      <button type="button" class="btn ghost small" data-role-user="${m.id}" data-role="${memberAdmin ? 'member' : 'admin'}" ${lockedLast ? 'disabled title="El hogar necesita al menos un administrador"' : ''}>
+        ${memberAdmin ? 'Quitar admin' : 'Hacer admin'}
+      </button>` : '';
+    return `
+      <li class="member-row">
+        ${avatarHtml(m, 'small')}
+        <span class="member-text"><strong>${escapeHtml(m.name)}${isMe ? ' <span class="hint">(vos)</span>' : ''}</strong>
+          <span class="role-badge ${memberAdmin ? 'is-admin' : ''}">${memberAdmin ? 'Administrador' : 'Miembro'}</span></span>
+        ${action}
+      </li>`;
+  }).join('');
+}
+
+document.getElementById('settings-modules').addEventListener('change', async e => {
+  const input = e.target.closest('input[data-module]');
+  if (!input) return;
+  const modules = [...document.querySelectorAll('#settings-modules input[data-module]:checked')].map(i => i.dataset.module);
+  const name = MODULES.find(m => m.id === input.dataset.module).name;
+  try {
+    const { household } = await api('/household/modules', { method: 'PUT', body: JSON.stringify({ modules }) });
+    state.me.household = household;
+    applyModules();
+    UI.toast(`${input.checked ? "Activaste" : "Desactivaste"} ${name} para todo el hogar.`);
+  } catch (err) {
+    input.checked = !input.checked;
+    UI.toast(settingsError(err), 'error');
+  }
+});
+
+document.getElementById('settings-members').addEventListener('click', async e => {
+  const btn = e.target.closest('[data-role-user]');
+  if (!btn) return;
+  const member = state.me.members.find(m => m.id === btn.dataset.roleUser);
+  const toAdmin = btn.dataset.role === 'admin';
+  const isMe = member.id === state.me.user.id;
+  if (!toAdmin) {
+    const ok = await UI.confirm(
+      isMe ? 'Vas a dejar de poder cambiar las secciones y los permisos del hogar.' : `${member.name} va a dejar de poder cambiar las secciones y los permisos del hogar.`,
+      { title: isMe ? '¿Quitarte el permiso de administrador?' : `¿Quitarle el permiso a ${member.name}?`, confirmLabel: 'Quitar admin' }
+    );
+    if (!ok) return;
+  }
+  btn.disabled = true;
+  try {
+    const { members } = await api(`/household/members/${member.id}/role`, { method: 'PUT', body: JSON.stringify({ role: btn.dataset.role }) });
+    state.me.members = members;
+    const meNow = members.find(m => m.id === state.me.user.id);
+    if (meNow) state.me.user.role = meNow.role;
+    renderSettings();
+    UI.toast(toAdmin ? `${member.name} ahora es administrador.` : `${member.name} ya no es administrador.`);
+  } catch (err) {
+    btn.disabled = false;
+    UI.toast(settingsError(err), 'error');
+  }
+});
+
+// First-visit guides: a short explanation the first time an account opens
+// each section. Seen sections are stored on the account (POST /api/me/intros).
+const INTROS = {
+  dashboard: { icon: 'i-week', title: 'Semana en curso', text: 'Tu tablero de la semana: qué le toca a cada uno y cuánto falta para terminar.',
+    points: ['Marcá tus tareas como hechas a medida que las terminás.', 'Si no podés con una, proponé un intercambio.', 'Cada domingo arranca una semana nueva y las tareas rotan.'] },
+  'configure-week': { icon: 'i-sliders', title: 'Configurar semana', text: 'Reasigná a mano quién hace cada tarea pendiente de esta semana.',
+    points: ['Al confirmar, le llega una propuesta a todo el hogar.', 'El cambio se aplica cuando todos la aceptan.'] },
+  'global-tasks': { icon: 'i-house', title: 'Tareas globales', text: 'Lo que no entra en la rotación semanal: arreglos, trámites, compras grandes.',
+    points: ['Cualquiera puede crearlas, cerrarlas o borrarlas.', 'Queda un registro de lo que se fue resolviendo.'] },
+  'shopping-list': { icon: 'i-cart', title: 'Lista de compra', text: 'La lista compartida de lo que falta en casa.',
+    points: ['Anotá algo apenas se termina.', 'Sacalo de la lista cuando lo compres.'] },
+  calendar: { icon: 'i-cal', title: 'Calendario', text: 'Pagos, planes y salidas del hogar en un mismo lugar.',
+    points: ['Tocá un día para ver lo que hay o crear un evento.'] },
+  tasks: { icon: 'i-list', title: 'Configurar tareas', text: 'Las tareas que entran en la rotación semanal.',
+    points: ['Desactivar una tarea conserva su historial.', 'Eliminarla la borra, pero lo ya hecho queda en el histórico.'] },
+  history: { icon: 'i-history', title: 'Histórico', text: 'Qué le tocó a cada uno en las semanas anteriores.',
+    points: ['Qué se hizo y cuándo.', 'Los intercambios de cada semana.'] },
+  stats: { icon: 'i-chart', title: 'Estadísticas', text: 'Los números de las semanas ya cerradas.',
+    points: ['Compará cuánto hizo cada uno.', 'La semana en curso no cuenta hasta que termina.'] },
+  versus: { icon: 'i-vs', title: 'Versus', text: 'Un tablero para picarse entre ustedes.',
+    points: ['Cada uno suma cartas sobre la otra persona.', 'Solo quien creó una carta puede borrarla.'] },
+  names: { icon: 'i-baby', title: 'Nombres', text: 'Sugieran nombres y puntúenlos del 1 al 5.',
+    points: ['Vetar un nombre lo manda al final, pero sigue visible.', 'Cada uno vota con su propia cuenta.'] },
+  settings: { icon: 'i-gear', title: 'Configuración', text: 'Elegí qué secciones usa tu hogar.',
+    points: ['Los administradores activan o desactivan secciones para todos.', 'También pueden dar o quitar el permiso de administrador.'] },
+  profile: { icon: 'i-house', title: 'Mi perfil', text: 'Los datos de tu cuenta.',
+    points: ['Cambiá tu foto y tu contraseña.', 'Agregá un email para recuperar la contraseña si la olvidás.'] }
+};
+
+let introOpen = false;
+function maybeShowIntro(section, delay = 380) {
+  setTimeout(() => {
+    const me = state.me;
+    const intro = INTROS[section];
+    if (!me || !intro || introOpen) return;
+    const seen = me.user.seenIntros;
+    if (!Array.isArray(seen) || seen.includes(section)) return;
+    if (!document.getElementById('view-login').hidden) return;
+    if (!document.getElementById('page-' + section).classList.contains('active')) return;
+    introOpen = true;
+    seen.push(section);
+    api('/me/intros', { method: 'POST', body: JSON.stringify({ section }) }).catch(() => {});
+
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay intro-overlay';
+    overlay.innerHTML = `
+      <div class="modal intro-modal" role="dialog" aria-modal="true" aria-labelledby="intro-title" aria-describedby="intro-text">
+        <span class="intro-icon" aria-hidden="true"><svg><use href="#${intro.icon}"/></svg></span>
+        <p class="page-kicker">Primera vez acá</p>
+        <h3 id="intro-title">${intro.title}</h3>
+        <p id="intro-text" class="intro-text">${intro.text}</p>
+        <ul class="intro-points">${intro.points.map(p => `<li><svg aria-hidden="true"><use href="#i-check"/></svg><span>${p}</span></li>`).join('')}</ul>
+        <div class="modal-actions"><button type="button" class="btn primary" data-intro-ok>Entendido</button></div>
+      </div>`;
+    const prevFocus = document.activeElement;
+    const close = () => {
+      overlay.remove();
+      introOpen = false;
+      if (prevFocus && document.contains(prevFocus)) prevFocus.focus({ preventScroll: true });
+    };
+    overlay.addEventListener('click', e => { if (e.target === overlay || e.target.closest('[data-intro-ok]')) close(); });
+    overlay.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+    document.body.appendChild(overlay);
+    overlay.querySelector('[data-intro-ok]').focus({ preventScroll: true });
+  }, delay);
+}
 
 // ---------------- Version info / changelog ----------------
 
@@ -284,10 +478,14 @@ async function boot(opts = {}) {
     document.getElementById('current-user-name').textContent = me.user.name;
     setAvatarEl('profile-avatar', me.user, 'small');
     setAvatarEl('profile-avatar-mobile', me.user, 'small');
+    applyModules();
     await loadNotifications();
     // During the login transition the dashboard intro starts when the broom
     // begins to reveal the app, not behind the curtain.
-    if (!opts.keepLogin) await loadDashboard({ intro: true });
+    if (!opts.keepLogin) {
+      await loadDashboard({ intro: true });
+      maybeShowIntro('dashboard', 900);
+    }
     registerOneSignal(me.user.id);
   } catch (err) {
     document.getElementById('view-login').hidden = false;

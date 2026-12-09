@@ -2398,4 +2398,225 @@ describe('API', () => {
       expect((await agent.get('/api/baby-names')).body.names).toHaveLength(1);
     });
   });
+  describe('Household modules, roles and intros', () => {
+    const { DEFAULT_MODULES, INTRO_SECTIONS } = require('../db/modules');
+
+    function authedAgent() {
+      const agent = request.agent(app);
+      return createHousehold(agent).then(() => agent);
+    }
+
+    function partnerAgent() {
+      const agent = request.agent(app);
+      return agent
+        .post('/api/auth/login')
+        .send({ username: 'bob', password: 'pass456' })
+        .then(() => agent);
+    }
+
+    function otherHouseholdAgent() {
+      const agent = request.agent(app);
+      return agent
+        .post('/api/auth/register-household')
+        .send({
+          householdName: 'Other Home',
+          members: [
+            { name: 'Charlie', username: 'charlie', password: 'pass' },
+            { name: 'Diana', username: 'diana', password: 'pass' }
+          ]
+        })
+        .then(() => agent);
+    }
+
+    // Demotes Bob to member directly in the DB.
+    function makeBobMember() {
+      transaction(data => {
+        data.users.find(u => u.username === 'bob').role = 'member';
+      });
+    }
+
+    function userId(username) {
+      return load().users.find(u => u.username === username).id;
+    }
+
+    describe('Registration', () => {
+      it('sets default modules, admin roles and empty seenIntros', async () => {
+        const agent = await authedAgent();
+        const data = load();
+        expect(data.households[0].modules).toEqual(DEFAULT_MODULES);
+        data.users.forEach(u => {
+          expect(u.role).toBe('admin');
+          expect(u.seenIntros).toEqual([]);
+        });
+
+        const me = await agent.get('/api/me');
+        expect(me.status).toBe(200);
+        expect(me.body.household.modules).toEqual(DEFAULT_MODULES);
+        expect(me.body.user.role).toBe('admin');
+        expect(me.body.user.seenIntros).toEqual([]);
+        me.body.members.forEach(m => {
+          expect(m.role).toBe('admin');
+          expect(m.seenIntros).toBeUndefined();
+        });
+      });
+
+      it('normalizes legacy records lazily on read', async () => {
+        const agent = await authedAgent();
+        transaction(data => {
+          delete data.households[0].modules;
+          data.users.forEach(u => { delete u.role; delete u.seenIntros; });
+        });
+        const me = await agent.get('/api/me');
+        expect(me.body.household.modules).toEqual(DEFAULT_MODULES);
+        expect(me.body.user.role).toBe('admin');
+        expect(me.body.user.seenIntros).toEqual(INTRO_SECTIONS);
+      });
+    });
+
+    describe('PUT /api/household/modules', () => {
+      it('requires auth', async () => {
+        const res = await request(app).put('/api/household/modules').send({ modules: [] });
+        expect(res.status).toBe(401);
+      });
+
+      it('lets an admin update modules (deduped, canonical order)', async () => {
+        const agent = await authedAgent();
+        const res = await agent
+          .put('/api/household/modules')
+          .send({ modules: ['names', 'calendar', 'versus', 'calendar'] });
+        expect(res.status).toBe(200);
+        expect(res.body.household.modules).toEqual(['calendar', 'versus', 'names']);
+        expect((await agent.get('/api/me')).body.household.modules).toEqual(['calendar', 'versus', 'names']);
+      });
+
+      it('allows disabling every module', async () => {
+        const agent = await authedAgent();
+        const res = await agent.put('/api/household/modules').send({ modules: [] });
+        expect(res.status).toBe(200);
+        expect(res.body.household.modules).toEqual([]);
+      });
+
+      it('rejects a non-admin member with 403', async () => {
+        await authedAgent();
+        makeBobMember();
+        const bob = await partnerAgent();
+        const res = await bob.put('/api/household/modules').send({ modules: ['calendar'] });
+        expect(res.status).toBe(403);
+        expect(res.body.error).toBe('not_admin');
+        expect(load().households[0].modules).toEqual(DEFAULT_MODULES);
+      });
+
+      it('rejects unknown ids and non-array bodies with 400', async () => {
+        const agent = await authedAgent();
+        const unknown = await agent.put('/api/household/modules').send({ modules: ['calendar', 'bogus'] });
+        expect(unknown.status).toBe(400);
+        expect(unknown.body.error).toBe('invalid_module');
+        const notArray = await agent.put('/api/household/modules').send({ modules: 'calendar' });
+        expect(notArray.status).toBe(400);
+        expect(notArray.body.error).toBe('invalid_module');
+        expect(load().households[0].modules).toEqual(DEFAULT_MODULES);
+      });
+
+      it('does not affect other households', async () => {
+        const alice = await authedAgent();
+        const other = await otherHouseholdAgent();
+        await alice.put('/api/household/modules').send({ modules: ['versus'] });
+        expect((await other.get('/api/me')).body.household.modules).toEqual(DEFAULT_MODULES);
+      });
+    });
+
+    describe('PUT /api/household/members/:id/role', () => {
+      it('requires auth', async () => {
+        const res = await request(app).put('/api/household/members/x/role').send({ role: 'member' });
+        expect(res.status).toBe(401);
+      });
+
+      it('lets an admin demote and promote a member', async () => {
+        const agent = await authedAgent();
+        const bobId = userId('bob');
+
+        const demoted = await agent.put(`/api/household/members/${bobId}/role`).send({ role: 'member' });
+        expect(demoted.status).toBe(200);
+        expect(demoted.body.members).toHaveLength(2);
+        expect(demoted.body.members.find(m => m.id === bobId).role).toBe('member');
+
+        const promoted = await agent.put(`/api/household/members/${bobId}/role`).send({ role: 'admin' });
+        expect(promoted.status).toBe(200);
+        expect(promoted.body.members.find(m => m.id === bobId).role).toBe('admin');
+      });
+
+      it('lets an admin demote themselves when another admin remains', async () => {
+        const agent = await authedAgent();
+        const res = await agent.put(`/api/household/members/${userId('alice')}/role`).send({ role: 'member' });
+        expect(res.status).toBe(200);
+        expect((await agent.get('/api/me')).body.user.role).toBe('member');
+      });
+
+      it('returns 409 last_admin when no admin would remain', async () => {
+        const agent = await authedAgent();
+        makeBobMember();
+        const res = await agent.put(`/api/household/members/${userId('alice')}/role`).send({ role: 'member' });
+        expect(res.status).toBe(409);
+        expect(res.body.error).toBe('last_admin');
+        expect(load().users.find(u => u.username === 'alice').role).toBe('admin');
+      });
+
+      it('returns 404 for a member of another household', async () => {
+        const alice = await authedAgent();
+        await otherHouseholdAgent();
+        const res = await alice.put(`/api/household/members/${userId('charlie')}/role`).send({ role: 'member' });
+        expect(res.status).toBe(404);
+        expect(res.body.error).toBe('not_found');
+        expect(load().users.find(u => u.username === 'charlie').role).toBe('admin');
+      });
+
+      it('returns 400 for an invalid role', async () => {
+        const agent = await authedAgent();
+        const res = await agent.put(`/api/household/members/${userId('bob')}/role`).send({ role: 'owner' });
+        expect(res.status).toBe(400);
+        expect(res.body.error).toBe('invalid_role');
+      });
+
+      it('rejects a non-admin with 403', async () => {
+        await authedAgent();
+        makeBobMember();
+        const bob = await partnerAgent();
+        const res = await bob.put(`/api/household/members/${userId('bob')}/role`).send({ role: 'admin' });
+        expect(res.status).toBe(403);
+        expect(res.body.error).toBe('not_admin');
+      });
+    });
+
+    describe('POST /api/me/intros', () => {
+      it('requires auth', async () => {
+        const res = await request(app).post('/api/me/intros').send({ section: 'dashboard' });
+        expect(res.status).toBe(401);
+      });
+
+      it('adds a section once (idempotent)', async () => {
+        const agent = await authedAgent();
+        const first = await agent.post('/api/me/intros').send({ section: 'calendar' });
+        expect(first.status).toBe(200);
+        expect(first.body.seenIntros).toEqual(['calendar']);
+        const again = await agent.post('/api/me/intros').send({ section: 'calendar' });
+        expect(again.body.seenIntros).toEqual(['calendar']);
+        const other = await agent.post('/api/me/intros').send({ section: 'dashboard' });
+        expect(other.body.seenIntros).toEqual(['calendar', 'dashboard']);
+        expect((await agent.get('/api/me')).body.user.seenIntros).toEqual(['calendar', 'dashboard']);
+      });
+
+      it('only affects the current user', async () => {
+        const agent = await authedAgent();
+        await agent.post('/api/me/intros').send({ section: 'stats' });
+        expect(load().users.find(u => u.username === 'bob').seenIntros).toEqual([]);
+      });
+
+      it('rejects an unknown section with 400', async () => {
+        const agent = await authedAgent();
+        const res = await agent.post('/api/me/intros').send({ section: 'bogus' });
+        expect(res.status).toBe(400);
+        expect(res.body.error).toBe('invalid_section');
+      });
+    });
+  });
 });

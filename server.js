@@ -12,6 +12,7 @@ const { monthRange, monthOverlap } = require('./db/calendar');
 const { FREQUENCIES, normalizeFrequencyLabel, daysForLabel } = require('./db/frequencies');
 const { computeStats } = require('./db/stats');
 const { normalizeScore, sortNames } = require('./db/names');
+const { TOGGLEABLE_MODULES, DEFAULT_MODULES, INTRO_SECTIONS, ROLES, sanitizeModules } = require('./db/modules');
 const { sendPasswordResetEmail } = require('./db/mailer');
 const { sendPush, isConfigured: pushConfigured } = require('./db/push');
 
@@ -53,12 +54,12 @@ function currentWeekStart() {
 // Versión reducida de un usuario, segura para mostrarle a cualquier
 // integrante del hogar (incluye avatar porque hace falta para pintarlo).
 function publicUser(u) {
-  return { id: u.id, name: u.name, username: u.username, householdId: u.householdId, avatar: u.avatar || null };
+  return { id: u.id, name: u.name, username: u.username, householdId: u.householdId, avatar: u.avatar || null, role: u.role };
 }
 
 // Versión completa, solo para que el usuario vea sus propios datos.
 function fullProfile(u) {
-  return { ...publicUser(u), recoveryEmail: u.recoveryEmail || '' };
+  return { ...publicUser(u), recoveryEmail: u.recoveryEmail || '', seenIntros: u.seenIntros || [] };
 }
 
 function notifyPartnerIfDone(data, householdId, userId, weekStart) {
@@ -160,6 +161,7 @@ app.post('/api/auth/register-household', (req, res) => {
       name: householdName,
       cronDay: 0,
       cronHour: 8,
+      modules: [...DEFAULT_MODULES],
       createdAt: new Date().toISOString()
     };
     d.households.push(household);
@@ -172,6 +174,8 @@ app.post('/api/auth/register-household', (req, res) => {
         passwordHash: bcrypt.hashSync(m.password, 10),
         avatar: null,
         recoveryEmail: '',
+        role: 'admin',
+        seenIntros: [],
         createdAt: new Date().toISOString()
       };
       d.users.push(u);
@@ -257,6 +261,57 @@ app.get('/api/me', requireAuth, (req, res) => {
   const household = data.households.find(h => h.id === user.householdId);
   const members = data.users.filter(u => u.householdId === user.householdId).map(publicUser);
   res.json({ user: fullProfile(user), household, members });
+});
+
+// Marks a section's first-visit intro as seen.
+app.post('/api/me/intros', requireAuth, (req, res) => {
+  const { section } = req.body;
+  if (!INTRO_SECTIONS.includes(section)) return res.status(400).json({ error: 'invalid_section' });
+  const seenIntros = transaction(data => {
+    const u = data.users.find(u => u.id === req.session.userId);
+    if (!u.seenIntros.includes(section)) u.seenIntros.push(section);
+    return u.seenIntros;
+  });
+  res.json({ seenIntros });
+});
+
+// ---------- household: modules and roles ----------
+
+// Modules are a UI-level toggle only: they do not gate each feature's endpoints.
+app.put('/api/household/modules', requireAuth, (req, res) => {
+  const { modules } = req.body;
+  const result = transaction(data => {
+    const user = data.users.find(u => u.id === req.session.userId);
+    if (!user || user.role !== 'admin') return { error: 'not_admin' };
+    if (!Array.isArray(modules) || !modules.every(m => TOGGLEABLE_MODULES.includes(m))) {
+      return { error: 'invalid_module' };
+    }
+    const household = data.households.find(h => h.id === user.householdId);
+    household.modules = sanitizeModules(modules);
+    return { household };
+  });
+  const statusByError = { not_admin: 403, invalid_module: 400 };
+  if (result.error) return res.status(statusByError[result.error]).json({ error: result.error });
+  res.json({ household: result.household });
+});
+
+app.put('/api/household/members/:id/role', requireAuth, (req, res) => {
+  const { role } = req.body;
+  const result = transaction(data => {
+    const user = data.users.find(u => u.id === req.session.userId);
+    if (!user || user.role !== 'admin') return { error: 'not_admin' };
+    if (!ROLES.includes(role)) return { error: 'invalid_role' };
+    const target = data.users.find(u => u.id === req.params.id && u.householdId === user.householdId);
+    if (!target) return { error: 'not_found' };
+    const members = data.users.filter(u => u.householdId === user.householdId);
+    const adminsAfter = members.filter(u => (u.id === target.id ? role : u.role) === 'admin');
+    if (adminsAfter.length === 0) return { error: 'last_admin' };
+    target.role = role;
+    return { members: members.map(publicUser) };
+  });
+  const statusByError = { not_admin: 403, invalid_role: 400, not_found: 404, last_admin: 409 };
+  if (result.error) return res.status(statusByError[result.error]).json({ error: result.error });
+  res.json({ members: result.members });
 });
 
 // ---------- perfil ----------

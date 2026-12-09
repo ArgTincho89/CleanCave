@@ -1,4 +1,4 @@
-const CACHE = 'cleancache-v15';
+const CACHE = 'cleancache-v16';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -16,6 +16,7 @@ const APP_SHELL = [
   '/icon-maskable-512.png',
   '/badge.png',
   '/favicon.png',
+  '/apple-touch-icon.png',
   '/reset-password.html'
 ];
 
