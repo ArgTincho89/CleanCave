@@ -1,3 +1,5 @@
+**Español** | [English](README.en.md)
+
 # 🧹 CleanCave
 
 **Reparto y rotación justa de tareas del hogar en pareja.**
